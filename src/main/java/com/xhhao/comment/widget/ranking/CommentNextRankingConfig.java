@@ -1,5 +1,6 @@
 package com.xhhao.comment.widget.ranking;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.xhhao.comment.widget.badge.CommentNextBadgeIdentity;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +9,7 @@ import org.springframework.util.StringUtils;
 
 /** Private settings controlling participation in the public reader ranking. */
 @Data
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CommentNextRankingConfig {
 
     public static final String GROUP = "ranking";

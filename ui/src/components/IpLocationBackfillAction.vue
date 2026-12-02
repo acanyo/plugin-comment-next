@@ -50,7 +50,7 @@ function handleConfigSaved({
   pluginName: string;
 }) {
   if (
-    group === 'ipLocation' &&
+    group === 'avatar' &&
     pluginName === 'PluginCommentNext' &&
     !starting.value
   ) {

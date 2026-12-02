@@ -1,5 +1,6 @@
 package com.xhhao.comment.widget.security.email;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -8,6 +9,7 @@ import lombok.Data;
 
 /** Private settings for email checks on anonymous comment submissions. */
 @Data
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CommentNextEmailRestrictionConfig {
 
     public static final String GROUP = "emailRestriction";

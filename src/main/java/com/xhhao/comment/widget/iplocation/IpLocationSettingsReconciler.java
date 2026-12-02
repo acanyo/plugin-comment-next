@@ -22,11 +22,14 @@ class IpLocationSettingsReconciler implements Reconciler<Reconciler.Request> {
     @Override
     public Result reconcile(Request request) {
         if (!context.getConfigMapName().equals(request.name())) return Result.doNotRetry();
-        var value = client.fetch(ConfigMap.class, request.name())
-            .filter(map -> map.getData() != null).map(map -> map.getData().get("ipLocation")).orElse("{}");
-        if (value.equals(previous)) return Result.doNotRetry();
+        var mapper = JsonUtils.createObjectMapper();
+        var avatarRaw = client.fetch(ConfigMap.class, request.name())
+            .filter(map -> map.getData() != null).map(map -> map.getData().get("avatar")).orElse("{}");
         try {
-            var config = JsonUtils.createObjectMapper().readValue(value, IpLocationConfig.class);
+            var ipLocationNode = mapper.readTree(avatarRaw).path("ipLocation");
+            var value = ipLocationNode.isObject() ? mapper.writeValueAsString(ipLocationNode) : "{}";
+            if (value.equals(previous)) return Result.doNotRetry();
+            var config = mapper.readValue(value, IpLocationConfig.class);
             if (config.isEnabled() && config.isOfflineLookupEnabled())
                 backfill.startOffline().block();
             previous = value;

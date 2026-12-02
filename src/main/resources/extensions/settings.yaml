@@ -53,6 +53,8 @@ spec:
                     style: >-
                       display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;background:Canvas;color:color-mix(in srgb, CanvasText 72%, transparent);font-size:13px;border:1px solid color-mix(in srgb, CanvasText 12%, transparent);cursor:pointer;
                   children: "复制群号：766203360"
+        - $formkit: commentNextSettingsMigrate
+          name: settingsMigrationAction
         - $formkit: number
           label: 评论分页条数
           name: size
@@ -110,18 +112,46 @@ spec:
           key: showPrivateCommentBadge
           value: true
           help: 开启后，私密评论会显示一个私密状态标识
+        - $formkit: group
+          name: editor
+          label: 评论框与编辑器
+          value:
+            enableEmoji: true
+            placeholder: ""
+          children:
+            - $formkit: switch
+              name: enableEmoji
+              label: 显示表情选择器
+              value: true
+            - $formkit: text
+              name: placeholder
+              label: 自定义评论框占位符
+        - $formkit: group
+          name: interactionPlus
+          label: 互动增强
+          value:
+            enabled: true
+          children:
+            - $formkit: switch
+              label: 在评论区展示装扮
+              name: enabled
+              value: true
+              help: 需要安装并启用「互动增强」插件。开启后，登录用户的头像、身份行和用户卡会使用互动增强组件，并支持跳转用户主页。
     - group: avatar
-      label: 头像设置
+      label: 头像与资料
       formSchema:
         - $formkit: select
           label: 头像服务
           name: service
+          id: avatarService
+          key: avatarService
           value: default
           options:
             - { label: 原有头像与 WeAvatar, value: default }
             - { label: Gravatar 镜像, value: gravatar }
             - { label: 自定义头像服务, value: custom }
         - $formkit: text
+          if: "$get(avatarService).value !== 'default'"
           label: 头像镜像或 URL 模板
           name: urlTemplate
           help: 使用 HTTPS。Gravatar 留空使用官方服务；自定义地址支持 {hash} 和 {seed}。
@@ -148,114 +178,97 @@ spec:
               validation: required
               accepts:
                 - image/*
-    - group: qqProfile
-      label: QQ 资料
-      formSchema:
-        - $formkit: switch
-          label: 自动获取 QQ 昵称
-          name: enabled
-          id: qqProfileEnabled
-          key: qqProfileEnabled
-          value: false
-          help: 匿名评论者填写纯数字 QQ 邮箱且昵称为空时，自动获取并回填昵称；头像按「头像设置」生成。
-        - $formkit: text
-          if: "$get(qqProfileEnabled).value === true"
-          label: QQ 昵称接口 URL 模板
-          name: apiUrlTemplate
-          id: qqProfileApiUrlTemplate
-          key: qqProfileApiUrlTemplate
-          placeholder: "https://example.com/qq/{qq}"
-          validation: required
-          help: >-
-            使用 {qq} 作为 QQ 号占位符，例如 https://example.com/qq/{qq}。接口返回 JSON 时昵称字段可使用 nickname 或 name，例如 {"nickname":"昵称"}。请求由插件后端发起，配置地址不会暴露到前台。
-    - group: ipLocation
-      label: IP 属地
-      formSchema:
-        - $formkit: switch
-          label: 显示评论 IP 属地
-          name: enabled
-          id: ipLocationEnabled
-          key: ipLocationEnabled
-          value: true
-          help: 开启后，评论与回复可以显示已保存的省份或国家，例如「广东」「日本」。关闭后暂停属地查询。
-        - $formkit: switch
-          label: 启用离线属地查询
-          name: offlineLookupEnabled
-          value: true
-          help: 使用内置 IPv4 / IPv6 数据库，并自动补齐历史记录缺少的属地。在线查询可用于新评论或手动补查。
-        - $formkit: switch
-          label: 启用在线属地查询
-          name: onlineLookupEnabled
-          value: false
-          help: >-
-            默认关闭。开启后，新评论或回复保存时由服务端向下方接口发送评论者的完整 IP 并查询属地。
-            评论可先发布，查到后显示省份或国家。历史评论可用下方按钮补查属地。
-        - $formkit: text
-          label: IP 属地接口 URL 模板
-          name: apiUrlTemplate
-          id: ipLocationApiUrlTemplate
-          key: ipLocationApiUrlTemplate
-          value: "https://whois.pconline.com.cn/ipJson.jsp?ip={ip}&json=true"
-          validation: required
-          help: >-
-            使用 {ip} 作为 IP 占位符。默认接口用于查询 IPv4。查询 IPv6 时可配置支持 IPv6 的公网 HTTPS 接口。插件支持常见 JSON 字段和 GBK 响应。
-        - $formkit: number
-          label: 属地缓存时长（分钟）
-          name: cacheMinutes
-          id: ipLocationCacheMinutes
-          key: ipLocationCacheMinutes
-          value: 1440
-          validation: required
-          help: 同一 IP 在缓存时长内复用查询结果。
-        - $formkit: number
-          label: 接口超时（毫秒）
-          name: timeoutMillis
-          id: ipLocationTimeoutMillis
-          key: ipLocationTimeoutMillis
-          value: 3000
-          validation: required
-          help: 超时或查不到时，评论照常展示，属地留空。
-        - $formkit: commentNextIpLocationBackfill
-          name: ipLocationBackfillAction
-    - group: emailRestriction
-      label: 评论邮箱
-      formSchema:
-        - $formkit: switch
-          label: 启用匿名评论邮箱限制
-          name: enabled
-          id: emailRestrictionEnabled
-          key: emailRestrictionEnabled
-          value: true
-          help: 在主评论和回复提交前校验邮箱，命中后直接拒绝，不创建评论。仅限制匿名填写的邮箱，已登录用户使用真实账号身份，不受此处限制。
-        - $formkit: switch
-          if: "$get(emailRestrictionEnabled).value === true"
-          label: 拦截示例邮箱
-          name: blockExampleEmails
-          value: true
-          help: 拦截 example.com、example.net、example.org、localhost 及 .example、.test、.invalid 域名和子域名下的邮箱。其他常见占位地址可在下方按完整邮箱添加；不会按数字长度或常见前缀屏蔽正常 QQ 等邮箱。
-        - $formkit: switch
-          if: "$get(emailRestrictionEnabled).value === true"
-          label: 保护管理员邮箱
-          name: protectAdminEmails
-          value: true
-          help: 自动禁止匿名评论使用系统超级管理员及“徽章设置 → 额外管理员用户”的当前邮箱；管理员本人登录后可正常评论。其他需要保护的邮箱可在下方手动添加。
-        - $formkit: array
-          if: "$get(emailRestrictionEnabled).value === true"
-          label: 禁止匿名评论的邮箱
-          name: blockedEmails
-          value: []
-          addLabel: 添加禁止邮箱
-          help: 按完整邮箱精确匹配，忽略大小写及首尾空白。可添加本站经常出现的假邮箱或其他需保护的邮箱；保存后对后续主评论与回复生效，不处理历史评论。名单只在服务端使用，不向访客公开。
-          itemLabels:
-            - type: text
-              label: $value.email
+        - $formkit: group
+          name: qqProfile
+          label: QQ 资料
+          value:
+            enabled: false
+            apiUrlTemplate: ""
           children:
-            - $formkit: email
-              label: 邮箱
-              name: email
-              validation: required|email
+            - $formkit: switch
+              label: 自动获取 QQ 昵称
+              name: enabled
+              id: qqProfileEnabled
+              key: qqProfileEnabled
+              value: false
+              help: 匿名评论者填写纯数字 QQ 邮箱且昵称为空时，自动获取并回填昵称；头像按「头像服务」生成。
+            - $formkit: text
+              if: "$get(qqProfileEnabled).value === true"
+              label: QQ 昵称接口 URL 模板
+              name: apiUrlTemplate
+              id: qqProfileApiUrlTemplate
+              key: qqProfileApiUrlTemplate
+              placeholder: "https://example.com/qq/{qq}"
+              validation: required
+              help: >-
+                使用 {qq} 作为 QQ 号占位符，例如 https://example.com/qq/{qq}。接口返回 JSON 时昵称字段可使用 nickname 或 name，例如 {"nickname":"昵称"}。请求由插件后端发起，配置地址不会暴露到前台。
+        - $formkit: group
+          name: ipLocation
+          label: IP 属地
+          value:
+            enabled: true
+            offlineLookupEnabled: true
+            onlineLookupEnabled: false
+            apiUrlTemplate: "https://whois.pconline.com.cn/ipJson.jsp?ip={ip}&json=true"
+            cacheMinutes: 1440
+            timeoutMillis: 3000
+          children:
+            - $formkit: switch
+              label: 显示评论 IP 属地
+              name: enabled
+              id: ipLocationEnabled
+              key: ipLocationEnabled
+              value: true
+              help: 开启后，评论与回复可以显示已保存的省份或国家，例如「广东」「日本」。关闭后暂停属地查询。
+            - $formkit: switch
+              if: "$get(ipLocationEnabled).value === true"
+              label: 启用离线属地查询
+              name: offlineLookupEnabled
+              value: true
+              help: 使用内置 IPv4 / IPv6 数据库，并自动补齐历史记录缺少的属地。在线查询可用于新评论或手动补查。
+            - $formkit: switch
+              if: "$get(ipLocationEnabled).value === true"
+              label: 启用在线属地查询
+              name: onlineLookupEnabled
+              id: ipLocationOnlineLookupEnabled
+              key: ipLocationOnlineLookupEnabled
+              value: false
+              help: >-
+                默认关闭。开启后，新评论或回复保存时由服务端向下方接口发送评论者的完整 IP 并查询属地。
+                评论可先发布，查到后显示省份或国家。历史评论可用下方按钮补查属地。
+            - $formkit: text
+              if: "$get(ipLocationEnabled).value === true && $get(ipLocationOnlineLookupEnabled).value === true"
+              label: IP 属地接口 URL 模板
+              name: apiUrlTemplate
+              id: ipLocationApiUrlTemplate
+              key: ipLocationApiUrlTemplate
+              value: "https://whois.pconline.com.cn/ipJson.jsp?ip={ip}&json=true"
+              validation: required
+              help: >-
+                使用 {ip} 作为 IP 占位符。默认接口用于查询 IPv4。查询 IPv6 时可配置支持 IPv6 的公网 HTTPS 接口。插件支持常见 JSON 字段和 GBK 响应。
+            - $formkit: number
+              if: "$get(ipLocationEnabled).value === true && $get(ipLocationOnlineLookupEnabled).value === true"
+              label: 属地缓存时长（分钟）
+              name: cacheMinutes
+              id: ipLocationCacheMinutes
+              key: ipLocationCacheMinutes
+              value: 1440
+              validation: required
+              help: 同一 IP 在缓存时长内复用查询结果。
+            - $formkit: number
+              if: "$get(ipLocationEnabled).value === true && $get(ipLocationOnlineLookupEnabled).value === true"
+              label: 接口超时（毫秒）
+              name: timeoutMillis
+              id: ipLocationTimeoutMillis
+              key: ipLocationTimeoutMillis
+              value: 3000
+              validation: required
+              help: 超时或查不到时，评论照常展示，属地留空。
+            - $formkit: commentNextIpLocationBackfill
+              if: "$get(ipLocationEnabled).value === true"
+              name: ipLocationBackfillAction
     - group: security
-      label: 安全设置
+      label: 安全与风控
       formSchema:
         - $formkit: group
           name: captcha
@@ -292,6 +305,7 @@ spec:
               key: anonymousCommentCaptcha
               value: false
             - $formkit: select
+              if: "$get(anonymousCommentCaptcha).value === true"
               label: 验证对象
               name: audience
               id: captchaAudience
@@ -301,13 +315,13 @@ spec:
                 - { label: 全部用户, value: ALL }
                 - { label: 指定角色, value: ROLES }
             - $formkit: roleSelect
-              if: "$get(captchaAudience).value === ROLES"
+              if: "$get(anonymousCommentCaptcha).value === true && $get(captchaAudience).value === 'ROLES'"
               label: 需要验证的角色
               name: roles
               multiple: true
               value: []
             - $formkit: switch
-              if: "$get(captchaAudience).value === ROLES"
+              if: "$get(anonymousCommentCaptcha).value === true && $get(captchaAudience).value === 'ROLES'"
               name: includeAnonymous
               label: 同时验证匿名用户
               value: false
@@ -570,8 +584,101 @@ spec:
                   label: v3 Action
                   value: "comment"
                   help: 前端 execute 与后端校验共用的动作标识，用于防止 token 跨场景复用。
+        - $formkit: group
+          name: emailRestriction
+          label: 评论邮箱限制
+          value:
+            enabled: true
+            blockExampleEmails: true
+            protectAdminEmails: true
+            blockedEmails: []
+          children:
+            - $formkit: switch
+              label: 启用匿名评论邮箱限制
+              name: enabled
+              id: emailRestrictionEnabled
+              key: emailRestrictionEnabled
+              value: true
+              help: 在主评论和回复提交前校验邮箱，命中后直接拒绝，不创建评论。仅限制匿名填写的邮箱，已登录用户使用真实账号身份，不受此处限制。
+            - $formkit: switch
+              if: "$get(emailRestrictionEnabled).value === true"
+              label: 拦截示例邮箱
+              name: blockExampleEmails
+              value: true
+              help: 拦截 example.com、example.net、example.org、localhost 及 .example、.test、.invalid 域名和子域名下的邮箱。其他常见占位地址可在下方按完整邮箱添加；不会按数字长度或常见前缀屏蔽正常 QQ 等邮箱。
+            - $formkit: switch
+              if: "$get(emailRestrictionEnabled).value === true"
+              label: 保护管理员邮箱
+              name: protectAdminEmails
+              value: true
+              help: 自动禁止匿名评论使用系统超级管理员及“互动与徽章 → 徽章设置 → 额外管理员用户”的当前邮箱；管理员本人登录后可正常评论。其他需要保护的邮箱可在下方手动添加。
+            - $formkit: array
+              if: "$get(emailRestrictionEnabled).value === true"
+              label: 禁止匿名评论的邮箱
+              name: blockedEmails
+              value: []
+              addLabel: 添加禁止邮箱
+              help: 按完整邮箱精确匹配，忽略大小写及首尾空白。可添加本站经常出现的假邮箱或其他需保护的邮箱；保存后对后续主评论与回复生效，不处理历史评论。名单只在服务端使用，不向访客公开。
+              itemLabels:
+                - type: text
+                  label: $value.email
+              children:
+                - $formkit: email
+                  label: 邮箱
+                  name: email
+                  validation: required|email
+        - $formkit: group
+          name: report
+          label: 举报设置
+          value:
+            enabled: false
+            commentEnabled: true
+            replyEnabled: true
+            allowAnonymous: true
+            autoPendingEnabled: true
+            autoPendingThreshold: 3
+          children:
+            - $formkit: switch
+              label: 启用评论举报
+              name: enabled
+              id: reportEnabled
+              key: reportEnabled
+              value: false
+              help: 开启后，前台评论和回复操作区会显示举报入口；同一登录用户或同一匿名访客对同一目标只计一次。
+            - $formkit: switch
+              if: "$get(reportEnabled).value === true"
+              label: 允许举报评论
+              name: commentEnabled
+              value: true
+            - $formkit: switch
+              if: "$get(reportEnabled).value === true"
+              label: 允许举报回复
+              name: replyEnabled
+              value: true
+            - $formkit: switch
+              if: "$get(reportEnabled).value === true"
+              label: 允许未登录用户举报
+              name: allowAnonymous
+              value: true
+              help: 登录用户按账号防重复；未登录用户按匿名 cookie 防重复。
+            - $formkit: switch
+              if: "$get(reportEnabled).value === true"
+              label: 达到阈值后自动进入待审核
+              name: autoPendingEnabled
+              id: reportAutoPendingEnabled
+              key: reportAutoPendingEnabled
+              value: true
+              help: 达到举报次数后，插件会把对应评论或回复设置为未审核，管理员可在 Halo 评论管理里重新审核。
+            - $formkit: number
+              if: "$get(reportEnabled).value === true && $get(reportAutoPendingEnabled).value === true"
+              label: 自动待审核举报次数
+              name: autoPendingThreshold
+              value: 3
+              min: 1
+              validation: required|min:1
+              help: 建议设置为 3 次或以上，避免单个用户误触导致评论被隐藏。
     - group: upload
-      label: 图片上传
+      label: 表情与图片
       formSchema:
         - $formkit: switch
           label: 启用评论图片上传
@@ -746,8 +853,71 @@ spec:
               value: 60
               min: 1
               validation: required|min:1
+        - $formkit: group
+          name: emote
+          label: 表情与 Lottie
+          value:
+            defaultPaused: true
+            pageSize: 24
+            maxWidth: 512
+            maxHeight: 512
+            recentCommentMaxSize: 100
+            allowedHosts: []
+          children:
+            - $formkit: switch
+              label: Lottie 动画默认暂停
+              name: defaultPaused
+              help: 开启后评论区中选择表情时的 Lottie 只渲染首帧，鼠标悬停时播放。
+              value: true
+            - $formkit: number
+              label: 表情分页每页数量
+              name: pageSize
+              value: 24
+              min: 1
+              max: 100
+              validation: required|min:1|max:100
+              help: 评论区表情选择器每页显示的表情数量，修改后对新打开的表情面板生效。
+            - $formkit: number
+              label: 表情与 Lottie 最大宽度（px）
+              name: maxWidth
+              value: 512
+              min: 24
+              max: 4096
+              validation: required|min:24|max:4096
+              help: "超出限制的 Lottie 会按比例缩小到最大尺寸；普通图片仍沿用原有规则。"
+            - $formkit: number
+              label: 表情与 Lottie 最大高度（px）
+              name: maxHeight
+              value: 512
+              min: 24
+              max: 4096
+              validation: required|min:24|max:4096
+              help: "超出限制的 Lottie 会按比例缩小到最大尺寸；普通图片仍沿用原有规则。"
+            - $formkit: number
+              label: 最新评论 Lottie 最大尺寸（px）
+              name: recentCommentMaxSize
+              value: 100
+              min: 24
+              max: 512
+              validation: required|min:24|max:512
+              help: 最新评论侧边栏中 Lottie 的宽度、高度均不会超过此值。
+            - $formkit: array
+              label: 额外允许的 Host (跨域)
+              name: allowedHosts
+              addLabel: 添加 Host
+              value: []
+              help: 允许从额外的 Host 加载，例如 cdn.example.com；本站 Host 会自动允许。
+              itemLabels:
+                - type: text
+                  label: $value.host
+              children:
+                - $formkit: text
+                  label: Host
+                  name: host
+                  placeholder: cdn.example.com
+                  validation: required
     - group: reaction
-      label: 表情回应
+      label: 互动与徽章
       formSchema:
         - $formkit: switch
           label: 启用表情回应
@@ -921,48 +1091,136 @@ spec:
           name: allowAnonymous
           value: true
           help: 登录用户按账号防重复；未登录用户按匿名 cookie 防重复，可重复点击同一表情取消。
-    - group: report
-      label: 举报设置
-      formSchema:
-        - $formkit: switch
-          label: 启用评论举报
-          name: enabled
-          id: reportEnabled
-          key: reportEnabled
-          value: false
-          help: 开启后，前台评论和回复操作区会显示举报入口；同一登录用户或同一匿名访客对同一目标只计一次。
-        - $formkit: switch
-          if: "$get(reportEnabled).value === true"
-          label: 允许举报评论
-          name: commentEnabled
-          value: true
-        - $formkit: switch
-          if: "$get(reportEnabled).value === true"
-          label: 允许举报回复
-          name: replyEnabled
-          value: true
-        - $formkit: switch
-          if: "$get(reportEnabled).value === true"
-          label: 允许未登录用户举报
-          name: allowAnonymous
-          value: true
-          help: 登录用户按账号防重复；未登录用户按匿名 cookie 防重复。
-        - $formkit: switch
-          if: "$get(reportEnabled).value === true"
-          label: 达到阈值后自动进入待审核
-          name: autoPendingEnabled
-          id: reportAutoPendingEnabled
-          key: reportAutoPendingEnabled
-          value: true
-          help: 达到举报次数后，插件会把对应评论或回复设置为未审核，管理员可在 Halo 评论管理里重新审核。
-        - $formkit: number
-          if: "$get(reportEnabled).value === true && $get(reportAutoPendingEnabled).value === true"
-          label: 自动待审核举报次数
-          name: autoPendingThreshold
-          value: 3
-          min: 1
-          validation: required|min:1
-          help: 建议设置为 3 次或以上，避免单个用户误触导致评论被隐藏。
+        - $formkit: group
+          name: badge
+          label: 徽章设置
+          value:
+            enableFirstCommentBadge: true
+            firstCommentBadge:
+              label: 首评
+              icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 19.5L12 17.77L9.06 19.5l.78-3.34l-2.59-2.24l3.41-.29L12 10.5l1.34 3.13l3.41.29l-2.59 2.24M20 2H4v2l4.86 3.64a8 8 0 1 0 6.28 0L20 4m-2 11a6 6 0 1 1-7.18-5.88a5.9 5.9 0 0 1 2.36 0A6 6 0 0 1 18 15m-5.37-8h-1.26l-4-3h9.34Z"/></svg>'
+              color: "#f59e0b"
+              title: 本文第一位评论者
+            adminBadge:
+              label: 站长
+              icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21m3.05-5l-3.08-1.85L8.9 16l.81-3.5L7 10.16l3.58-.31l1.39-3.3l1.4 3.29l3.58.31l-2.72 2.35z"/></svg>'
+              color: "#3b82f6"
+              title: 站点管理员
+            adminIdentifiers: []
+          children:
+            - $formkit: switch
+              label: 启用首评徽章
+              name: enableFirstCommentBadge
+              id: enableFirstCommentBadge
+              key: enableFirstCommentBadge
+              value: true
+              help: 开启后，评论列表中的第一条评论会自动展示首评徽章。
+            - $formkit: group
+              if: "$get(enableFirstCommentBadge).value === true"
+              label: 首评徽章
+              name: firstCommentBadge
+              value:
+                label: 首评
+                icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 19.5L12 17.77L9.06 19.5l.78-3.34l-2.59-2.24l3.41-.29L12 10.5l1.34 3.13l3.41.29l-2.59 2.24M20 2H4v2l4.86 3.64a8 8 0 1 0 6.28 0L20 4m-2 11a6 6 0 1 1-7.18-5.88a5.9 5.9 0 0 1 2.36 0A6 6 0 0 1 18 15m-5.37-8h-1.26l-4-3h9.34Z"/></svg>'
+                color: "#f59e0b"
+                title: 本文第一位评论者
+              children:
+                - $formkit: text
+                  label: 显示文案
+                  name: label
+                  value: 首评
+                - $formkit: iconify
+                  label: Iconify 图标
+                  name: icon
+                  format: svg
+                  valueOnly: true
+                  value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 19.5L12 17.77L9.06 19.5l.78-3.34l-2.59-2.24l3.41-.29L12 10.5l1.34 3.13l3.41.29l-2.59 2.24M20 2H4v2l4.86 3.64a8 8 0 1 0 6.28 0L20 4m-2 11a6 6 0 1 1-7.18-5.88a5.9 5.9 0 0 1 2.36 0A6 6 0 0 1 18 15m-5.37-8h-1.26l-4-3h9.34Z"/></svg>'
+                  help: 图标内容随配置保存，前台无需请求 Iconify。旧图标请重新选择并保存；留空只显示文字。
+                - $formkit: color
+                  label: 徽章颜色
+                  name: color
+                  value: "#f59e0b"
+                - $formkit: text
+                  label: 提示文案
+                  name: title
+                  value: 本文第一位评论者
+            - $formkit: group
+              label: 管理员徽章
+              name: adminBadge
+              value:
+                label: 站长
+                icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21m3.05-5l-3.08-1.85L8.9 16l.81-3.5L7 10.16l3.58-.31l1.39-3.3l1.4 3.29l3.58.31l-2.72 2.35z"/></svg>'
+                color: "#3b82f6"
+                title: 站点管理员
+              children:
+                - $formkit: text
+                  label: 显示文案
+                  name: label
+                  value: 站长
+                - $formkit: iconify
+                  label: Iconify 图标
+                  name: icon
+                  format: svg
+                  valueOnly: true
+                  value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21m3.05-5l-3.08-1.85L8.9 16l.81-3.5L7 10.16l3.58-.31l1.39-3.3l1.4 3.29l3.58.31l-2.72 2.35z"/></svg>'
+                  help: 图标内容随配置保存，前台无需请求 Iconify。旧图标请重新选择并保存；留空只显示文字。
+                - $formkit: color
+                  label: 徽章颜色
+                  name: color
+                  value: "#3b82f6"
+                - $formkit: text
+                  label: 提示文案
+                  name: title
+                  value: 站点管理员
+            - $formkit: array
+              label: 额外管理员用户
+              name: adminIdentifiers
+              value: []
+              addLabel: 添加管理员用户
+              help: 系统超级管理员会自动获得管理员徽章，这里只需要补充额外用户。
+              itemLabels:
+                - type: text
+                  label: $value.username
+              children:
+                - $formkit: userSelect
+                  label: Halo 用户
+                  name: username
+                  validation: required
+        - $formkit: group
+          name: ranking
+          label: 读者排行
+          value:
+            excludedUsers: []
+            excludedEmails: []
+          children:
+            - $formkit: array
+              label: 不参与排行的用户
+              name: excludedUsers
+              value: []
+              addLabel: 添加用户
+              help: 可选择博主等不参与排行的 Halo 用户，其评论和回复不计入所有周期的排行榜；不影响评论展示及评论徽章。
+              itemLabels:
+                - type: text
+                  label: $value.username
+              children:
+                - $formkit: userSelect
+                  label: Halo 用户
+                  name: username
+                  validation: required
+            - $formkit: array
+              label: 不参与排行的邮箱
+              name: excludedEmails
+              value: []
+              addLabel: 添加邮箱
+              help: 按邮箱排除匿名评论者及使用该邮箱的 Halo 用户，不区分邮箱大小写。邮箱仅用于后台匹配，不会公开。
+              itemLabels:
+                - type: text
+                  label: $value.email
+              children:
+                - $formkit: email
+                  label: 邮箱
+                  name: email
+                  validation: required|email
     - group: ai
       label: AI 助手
       formSchema:
@@ -1138,6 +1396,222 @@ spec:
               value: 60
               min: 1
               validation: required|min:1
+        - $formkit: group
+          name: aiAutoReply
+          label: AI 自动回复
+          value:
+            enabled: false
+            publishMode: "REVIEW"
+            replyComments: true
+            replyReplies: false
+            maxInputLength: 2000
+            model:
+              languageModelName: ""
+              maxInputLength: 2000
+              maxOutputTokens:
+              temperature:
+          children:
+            - $formkit: switch
+              label: 启用 AI 自动回复
+              name: enabled
+              id: aiAutoReplyEnabled
+              key: aiAutoReplyEnabled
+              value: false
+              help: 开启后，后端会在评论或回复通过审核后生成一条 AI 回复记录。默认不会直接发布，需要到「AI 回复管理」人工审核后发布。
+            - $formkit: select
+              if: "$get(aiAutoReplyEnabled).value === true"
+              label: 发布模式
+              name: publishMode
+              value: "REVIEW"
+              options:
+                - label: 生成后待审核
+                  value: "REVIEW"
+                - label: 生成后自动发布
+                  value: "AUTO"
+              help: 建议先使用“生成后待审核”，确认提示词和模型稳定后再改为自动发布；自动发布仍会保留 AI 回复记录，便于追踪。
+            - $formkit: switch
+              if: "$get(aiAutoReplyEnabled).value === true"
+              label: 自动回复评论
+              name: replyComments
+              value: true
+              help: 用户发布评论并通过审核后，AI 会为该评论生成一条回复。
+            - $formkit: switch
+              if: "$get(aiAutoReplyEnabled).value === true"
+              label: 自动回复回复
+              name: replyReplies
+              value: false
+              help: 开启后，用户在楼中楼回复中发言也会触发 AI 生成引用回复。建议先只开启评论自动回复，避免互动过于频繁。
+            - $formkit: number
+              if: "$get(aiAutoReplyEnabled).value === true"
+              label: 自动回复输入最大字符数
+              name: maxInputLength
+              value: 2000
+              min: 1
+              validation: required|min:1
+              help: 用于截断评论、回复和文章上下文，避免长内容消耗过多模型额度。
+            - $formkit: group
+              if: "$get(aiAutoReplyEnabled).value === true"
+              name: model
+              label: 自动回复模型
+              value:
+                languageModelName: ""
+                maxInputLength: 2000
+                maxOutputTokens:
+                temperature:
+              children:
+                - $formkit: aiModelSelector
+                  name: languageModelName
+                  label: 语言模型
+                  placeholder: 留空使用默认语言模型
+                  help: 可单独为 AI 自动回复选择模型；留空时使用 AI Foundation 配置的默认语言模型。
+                - $formkit: number
+                  label: 最大输出 Tokens（可选）
+                  name: maxOutputTokens
+                  placeholder: 留空使用模型默认
+                  min: 1
+                  validation: min:1
+                  help: 一般建议留空；如果回复经常被截断再调大。
+                - $formkit: number
+                  label: 温度（可选）
+                  name: temperature
+                  placeholder: 留空使用模型默认
+                  min: 0
+                  max: 2
+                  step: 0.1
+                  validation: min:0|max:2
+                  help: 一般建议留空，避免部分供应商或思考模型不支持该参数。
+        - $formkit: group
+          name: aiReview
+          label: AI 拦截
+          value:
+            enabled: false
+            action: "PENDING_REVIEW"
+            reviewComments: true
+            reviewReplies: true
+            inspectAuthorWebsite: true
+            waybackFallbackEnabled: false
+            notifyAdmins: true
+            adminNotifyUsers: []
+            notifyCommenter: true
+            maxInputLength: 2000
+            confidenceThreshold: 0.7
+            model:
+              languageModelName: ""
+              maxOutputTokens:
+          children:
+            - $formkit: switch
+              label: 启用 AI 恶意评论识别
+              name: enabled
+              id: aiReviewEnabled
+              key: aiReviewEnabled
+              value: false
+              help: 开启后，后端会调用 AI Foundation 识别垃圾评论、广告、辱骂、引战、色情和灌水内容；命中后默认设为未审核，避免直接展示。该功能可独立于评论框 AI 助手开启。
+            - $formkit: select
+              if: "$get(aiReviewEnabled).value === true"
+              label: 命中后的处理策略
+              name: action
+              value: "PENDING_REVIEW"
+              options:
+                - label: 进审核（设为未审核）
+                  value: "PENDING_REVIEW"
+                - label: 自动驳回（设为未审核并标记驳回）
+                  value: "REJECT"
+                - label: 打标签（保留当前审核状态）
+                  value: "TAG"
+                - label: 仅提醒（只记录识别结果）
+                  value: "NOTICE"
+              help: 推荐先使用“进审核”。所有策略都会记录 AI 审核注解，方便后续在控制台展示或统计。
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true"
+              label: 审核评论
+              name: reviewComments
+              value: true
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true"
+              label: 审核回复
+              name: reviewReplies
+              value: true
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true"
+              label: 检测评论者网址
+              name: inspectAuthorWebsite
+              id: aiReviewInspectAuthorWebsite
+              key: aiReviewInspectAuthorWebsite
+              value: true
+              help: 开启后会安全访问评论者填写的域名首页，提取网页标题和描述并交给 AI 一起研判；仅允许公开的 HTTP/HTTPS 地址。
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true && $get(aiReviewInspectAuthorWebsite).value === true"
+              label: 使用 Wayback 回退
+              name: waybackFallbackEnabled
+              value: false
+              help: 实时网页无法读取时，查询 Internet Archive 的最近快照。开启后会把评论者填写的域名发送给 Internet Archive，建议按隐私策略自行决定。
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true"
+              label: 命中后通知管理员
+              name: notifyAdmins
+              id: aiReviewNotifyAdmins
+              key: aiReviewNotifyAdmins
+              value: true
+              help: 开启后，AI 拦截命中时会给下方选择的 Halo 用户发送通知。
+            - $formkit: array
+              if: "$get(aiReviewEnabled).value === true && $get(aiReviewNotifyAdmins).value === true"
+              label: 管理员通知接收人
+              name: adminNotifyUsers
+              value: []
+              addLabel: 添加接收人
+              help: 请选择需要收到 AI 拦截通知的站点管理员或运营人员；留空则不发送管理员通知。
+              itemLabels:
+                - type: text
+                  label: $value.username
+              children:
+                - $formkit: userSelect
+                  label: Halo 用户
+                  name: username
+                  validation: required
+            - $formkit: switch
+              if: "$get(aiReviewEnabled).value === true"
+              label: 命中后通知评论人
+              name: notifyCommenter
+              value: true
+              help: 系统用户会收到站内通知；匿名评论人需要填写邮箱并配置邮件通知器后才能收到邮件。
+            - $formkit: number
+              if: "$get(aiReviewEnabled).value === true"
+              label: 审核输入最大字符数
+              name: maxInputLength
+              value: 2000
+              min: 1
+              validation: required|min:1
+              help: 超出部分会在后端截断后送审，避免长评论消耗过多模型额度。
+            - $formkit: number
+              if: "$get(aiReviewEnabled).value === true"
+              label: 置信度阈值
+              name: confidenceThreshold
+              value: 0.7
+              min: 0
+              max: 1
+              step: 0.05
+              validation: required|min:0|max:1
+              help: AI 返回命中且置信度达到阈值时才应用处理策略；如果模型未返回置信度，会按命中处理。
+            - $formkit: group
+              if: "$get(aiReviewEnabled).value === true"
+              name: model
+              label: 拦截模型
+              value:
+                languageModelName: ""
+                maxOutputTokens:
+              children:
+                - $formkit: aiModelSelector
+                  name: languageModelName
+                  label: 语言模型
+                  placeholder: 留空使用默认语言模型
+                  help: 可单独为 AI 拦截选择模型；留空时使用 AI Foundation 配置的默认语言模型。
+                - $formkit: number
+                  label: 最大输出 Tokens（可选）
+                  name: maxOutputTokens
+                  placeholder: 留空使用模型默认
+                  min: 1
+                  validation: min:1
+                  help: AI 拦截只需要返回简短 JSON，一般建议留空；如果模型经常输出不完整再调大。
     - group: aiPrompts
       label: AI 提示词
       formSchema:
@@ -1245,374 +1719,3 @@ spec:
           rows: 12
           value: *commentNextLatestReviewRolePrompt
           help: 这里只配置审核角色和判断标准；后端会自动追加固定 JSON 输出协议。
-    - group: aiAutoReply
-      label: AI 自动回复
-      formSchema:
-        - $formkit: switch
-          label: 启用 AI 自动回复
-          name: enabled
-          id: aiAutoReplyEnabled
-          key: aiAutoReplyEnabled
-          value: false
-          help: 开启后，后端会在评论或回复通过审核后生成一条 AI 回复记录。默认不会直接发布，需要到「AI 回复管理」人工审核后发布。
-        - $formkit: select
-          if: "$get(aiAutoReplyEnabled).value === true"
-          label: 发布模式
-          name: publishMode
-          value: "REVIEW"
-          options:
-            - label: 生成后待审核
-              value: "REVIEW"
-            - label: 生成后自动发布
-              value: "AUTO"
-          help: 建议先使用“生成后待审核”，确认提示词和模型稳定后再改为自动发布；自动发布仍会保留 AI 回复记录，便于追踪。
-        - $formkit: switch
-          if: "$get(aiAutoReplyEnabled).value === true"
-          label: 自动回复评论
-          name: replyComments
-          value: true
-          help: 用户发布评论并通过审核后，AI 会为该评论生成一条回复。
-        - $formkit: switch
-          if: "$get(aiAutoReplyEnabled).value === true"
-          label: 自动回复回复
-          name: replyReplies
-          value: false
-          help: 开启后，用户在楼中楼回复中发言也会触发 AI 生成引用回复。建议先只开启评论自动回复，避免互动过于频繁。
-        - $formkit: number
-          if: "$get(aiAutoReplyEnabled).value === true"
-          label: 自动回复输入最大字符数
-          name: maxInputLength
-          value: 2000
-          min: 1
-          validation: required|min:1
-          help: 用于截断评论、回复和文章上下文，避免长内容消耗过多模型额度。
-        - $formkit: group
-          if: "$get(aiAutoReplyEnabled).value === true"
-          name: model
-          label: 自动回复模型
-          value:
-            languageModelName: ""
-            maxInputLength: 2000
-            maxOutputTokens:
-            temperature:
-          children:
-            - $formkit: aiModelSelector
-              name: languageModelName
-              label: 语言模型
-              placeholder: 留空使用默认语言模型
-              help: 可单独为 AI 自动回复选择模型；留空时使用 AI Foundation 配置的默认语言模型。
-            - $formkit: number
-              label: 最大输出 Tokens（可选）
-              name: maxOutputTokens
-              placeholder: 留空使用模型默认
-              min: 1
-              validation: min:1
-              help: 一般建议留空；如果回复经常被截断再调大。
-            - $formkit: number
-              label: 温度（可选）
-              name: temperature
-              placeholder: 留空使用模型默认
-              min: 0
-              max: 2
-              step: 0.1
-              validation: min:0|max:2
-              help: 一般建议留空，避免部分供应商或思考模型不支持该参数。
-    - group: aiReview
-      label: AI 拦截
-      formSchema:
-        - $formkit: switch
-          label: 启用 AI 恶意评论识别
-          name: enabled
-          id: aiReviewEnabled
-          key: aiReviewEnabled
-          value: false
-          help: 开启后，后端会调用 AI Foundation 识别垃圾评论、广告、辱骂、引战、色情和灌水内容；命中后默认设为未审核，避免直接展示。该功能可独立于评论框 AI 助手开启。
-        - $formkit: select
-          if: "$get(aiReviewEnabled).value === true"
-          label: 命中后的处理策略
-          name: action
-          value: "PENDING_REVIEW"
-          options:
-            - label: 进审核（设为未审核）
-              value: "PENDING_REVIEW"
-            - label: 自动驳回（设为未审核并标记驳回）
-              value: "REJECT"
-            - label: 打标签（保留当前审核状态）
-              value: "TAG"
-            - label: 仅提醒（只记录识别结果）
-              value: "NOTICE"
-          help: 推荐先使用“进审核”。所有策略都会记录 AI 审核注解，方便后续在控制台展示或统计。
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true"
-          label: 审核评论
-          name: reviewComments
-          value: true
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true"
-          label: 审核回复
-          name: reviewReplies
-          value: true
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true"
-          label: 检测评论者网址
-          name: inspectAuthorWebsite
-          id: aiReviewInspectAuthorWebsite
-          key: aiReviewInspectAuthorWebsite
-          value: true
-          help: 开启后会安全访问评论者填写的域名首页，提取网页标题和描述并交给 AI 一起研判；仅允许公开的 HTTP/HTTPS 地址。
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true && $get(aiReviewInspectAuthorWebsite).value === true"
-          label: 使用 Wayback 回退
-          name: waybackFallbackEnabled
-          value: false
-          help: 实时网页无法读取时，查询 Internet Archive 的最近快照。开启后会把评论者填写的域名发送给 Internet Archive，建议按隐私策略自行决定。
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true"
-          label: 命中后通知管理员
-          name: notifyAdmins
-          id: aiReviewNotifyAdmins
-          key: aiReviewNotifyAdmins
-          value: true
-          help: 开启后，AI 拦截命中时会给下方选择的 Halo 用户发送通知。
-        - $formkit: array
-          if: "$get(aiReviewEnabled).value === true && $get(aiReviewNotifyAdmins).value === true"
-          label: 管理员通知接收人
-          name: adminNotifyUsers
-          value: []
-          addLabel: 添加接收人
-          help: 请选择需要收到 AI 拦截通知的站点管理员或运营人员；留空则不发送管理员通知。
-          itemLabels:
-            - type: text
-              label: $value.username
-          children:
-            - $formkit: userSelect
-              label: Halo 用户
-              name: username
-              validation: required
-        - $formkit: switch
-          if: "$get(aiReviewEnabled).value === true"
-          label: 命中后通知评论人
-          name: notifyCommenter
-          value: true
-          help: 系统用户会收到站内通知；匿名评论人需要填写邮箱并配置邮件通知器后才能收到邮件。
-        - $formkit: number
-          if: "$get(aiReviewEnabled).value === true"
-          label: 审核输入最大字符数
-          name: maxInputLength
-          value: 2000
-          min: 1
-          validation: required|min:1
-          help: 超出部分会在后端截断后送审，避免长评论消耗过多模型额度。
-        - $formkit: number
-          if: "$get(aiReviewEnabled).value === true"
-          label: 置信度阈值
-          name: confidenceThreshold
-          value: 0.7
-          min: 0
-          max: 1
-          step: 0.05
-          validation: required|min:0|max:1
-          help: AI 返回命中且置信度达到阈值时才应用处理策略；如果模型未返回置信度，会按命中处理。
-        - $formkit: group
-          if: "$get(aiReviewEnabled).value === true"
-          name: model
-          label: 拦截模型
-          value:
-            languageModelName: ""
-            maxOutputTokens:
-          children:
-            - $formkit: aiModelSelector
-              name: languageModelName
-              label: 语言模型
-              placeholder: 留空使用默认语言模型
-              help: 可单独为 AI 拦截选择模型；留空时使用 AI Foundation 配置的默认语言模型。
-            - $formkit: number
-              label: 最大输出 Tokens（可选）
-              name: maxOutputTokens
-              placeholder: 留空使用模型默认
-              min: 1
-              validation: min:1
-              help: AI 拦截只需要返回简短 JSON，一般建议留空；如果模型经常输出不完整再调大。
-    - group: badge
-      label: 徽章设置
-      formSchema:
-        - $formkit: switch
-          label: 启用首评徽章
-          name: enableFirstCommentBadge
-          id: enableFirstCommentBadge
-          key: enableFirstCommentBadge
-          value: true
-          help: 开启后，评论列表中的第一条评论会自动展示首评徽章。
-        - $formkit: group
-          label: 首评徽章
-          name: firstCommentBadge
-          value:
-            label: 首评
-            icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 19.5L12 17.77L9.06 19.5l.78-3.34l-2.59-2.24l3.41-.29L12 10.5l1.34 3.13l3.41.29l-2.59 2.24M20 2H4v2l4.86 3.64a8 8 0 1 0 6.28 0L20 4m-2 11a6 6 0 1 1-7.18-5.88a5.9 5.9 0 0 1 2.36 0A6 6 0 0 1 18 15m-5.37-8h-1.26l-4-3h9.34Z"/></svg>'
-            color: "#f59e0b"
-            title: 本文第一位评论者
-          children:
-            - $formkit: text
-              label: 显示文案
-              name: label
-              value: 首评
-            - $formkit: iconify
-              label: Iconify 图标
-              name: icon
-              format: svg
-              valueOnly: true
-              value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M14.94 19.5L12 17.77L9.06 19.5l.78-3.34l-2.59-2.24l3.41-.29L12 10.5l1.34 3.13l3.41.29l-2.59 2.24M20 2H4v2l4.86 3.64a8 8 0 1 0 6.28 0L20 4m-2 11a6 6 0 1 1-7.18-5.88a5.9 5.9 0 0 1 2.36 0A6 6 0 0 1 18 15m-5.37-8h-1.26l-4-3h9.34Z"/></svg>'
-              help: 图标内容随配置保存，前台无需请求 Iconify。旧图标请重新选择并保存；留空只显示文字。
-            - $formkit: color
-              label: 徽章颜色
-              name: color
-              value: "#f59e0b"
-            - $formkit: text
-              label: 提示文案
-              name: title
-              value: 本文第一位评论者
-        - $formkit: group
-          label: 管理员徽章
-          name: adminBadge
-          value:
-            label: 站长
-            icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21m3.05-5l-3.08-1.85L8.9 16l.81-3.5L7 10.16l3.58-.31l1.39-3.3l1.4 3.29l3.58.31l-2.72 2.35z"/></svg>'
-            color: "#3b82f6"
-            title: 站点管理员
-          children:
-            - $formkit: text
-              label: 显示文案
-              name: label
-              value: 站长
-            - $formkit: iconify
-              label: Iconify 图标
-              name: icon
-              format: svg
-              valueOnly: true
-              value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M21 11c0 5.55-3.84 10.74-9 12c-5.16-1.26-9-6.45-9-12V5l9-4l9 4zm-9 10c3.75-1 7-5.46 7-9.78V6.3l-7-3.12L5 6.3v4.92C5 15.54 8.25 20 12 21m3.05-5l-3.08-1.85L8.9 16l.81-3.5L7 10.16l3.58-.31l1.39-3.3l1.4 3.29l3.58.31l-2.72 2.35z"/></svg>'
-            - $formkit: color
-              label: 徽章颜色
-              name: color
-              value: "#3b82f6"
-            - $formkit: text
-              label: 提示文案
-              name: title
-              value: 站点管理员
-        - $formkit: array
-          label: 额外管理员用户
-          name: adminIdentifiers
-          value: []
-          addLabel: 添加管理员用户
-          help: 系统超级管理员会自动获得管理员徽章，这里只需要补充额外用户。
-          itemLabels:
-            - type: text
-              label: $value.username
-          children:
-            - $formkit: userSelect
-              label: Halo 用户
-              name: username
-              validation: required
-    - group: ranking
-      label: 读者排行
-      formSchema:
-        - $formkit: array
-          label: 不参与排行的用户
-          name: excludedUsers
-          value: []
-          addLabel: 添加用户
-          help: 可选择博主等不参与排行的 Halo 用户，其评论和回复不计入所有周期的排行榜；不影响评论展示及评论徽章。
-          itemLabels:
-            - type: text
-              label: $value.username
-          children:
-            - $formkit: userSelect
-              label: Halo 用户
-              name: username
-              validation: required
-        - $formkit: array
-          label: 不参与排行的邮箱
-          name: excludedEmails
-          value: []
-          addLabel: 添加邮箱
-          help: 按邮箱排除匿名评论者及使用该邮箱的 Halo 用户，不区分邮箱大小写。邮箱仅用于后台匹配，不会公开。
-          itemLabels:
-            - type: text
-              label: $value.email
-          children:
-            - $formkit: email
-              label: 邮箱
-              name: email
-              validation: required|email
-    - group: interactionPlus
-      label: 互动增强
-      formSchema:
-        - $formkit: switch
-          label: 在评论区展示装扮
-          name: enabled
-          value: true
-          help: 需要安装并启用「互动增强」插件。开启后，登录用户的头像、身份行和用户卡会使用互动增强组件，并支持跳转用户主页。
-    - group: editor
-      label: 编辑器
-      formSchema:
-        - $formkit: switch
-          name: enableEmoji
-          label: 显示表情选择器
-          value: true
-        - $formkit: text
-          name: placeholder
-          label: 自定义评论框占位符
-    - group: emote
-      label: 表情与 Lottie
-      formSchema:
-        - $formkit: switch
-          label: Lottie 动画默认暂停
-          name: defaultPaused
-          help: 开启后评论区中选择表情时的 Lottie 只渲染首帧，鼠标悬停时播放。
-          value: true
-        - $formkit: number
-          label: 表情分页每页数量
-          name: pageSize
-          value: 24
-          min: 1
-          max: 100
-          validation: required|min:1|max:100
-          help: 评论区表情选择器每页显示的表情数量，修改后对新打开的表情面板生效。
-        - $formkit: number
-          label: 表情与 Lottie 最大宽度（px）
-          name: maxWidth
-          value: 512
-          min: 24
-          max: 4096
-          validation: required|min:24|max:4096
-          help: "超出限制的 Lottie 会按比例缩小到最大尺寸；普通图片仍沿用原有规则。"
-        - $formkit: number
-          label: 表情与 Lottie 最大高度（px）
-          name: maxHeight
-          value: 512
-          min: 24
-          max: 4096
-          validation: required|min:24|max:4096
-          help: "超出限制的 Lottie 会按比例缩小到最大尺寸；普通图片仍沿用原有规则。"
-        - $formkit: number
-          label: 最新评论 Lottie 最大尺寸（px）
-          name: recentCommentMaxSize
-          value: 100
-          min: 24
-          max: 512
-          validation: required|min:24|max:512
-          help: 最新评论侧边栏中 Lottie 的宽度、高度均不会超过此值。
-        - $formkit: array
-          label: 额外允许的 Host (跨域)
-          name: allowedHosts
-          addLabel: 添加 Host
-          value: []
-          help: 允许从额外的 Host 加载，例如 cdn.example.com；本站 Host 会自动允许。
-          itemLabels:
-            - type: text
-              label: $value.host
-          children:
-            - $formkit: text
-              label: Host
-              name: host
-              placeholder: cdn.example.com
-              validation: required

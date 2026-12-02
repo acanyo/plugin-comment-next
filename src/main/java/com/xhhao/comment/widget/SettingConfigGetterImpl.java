@@ -1,5 +1,8 @@
 package com.xhhao.comment.widget;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.xhhao.comment.utils.JsonUtils;
 import com.xhhao.comment.widget.ranking.CommentNextRankingConfig;
 import com.xhhao.comment.widget.security.CommentNextSecurityReviewAction;
 import com.xhhao.comment.widget.security.email.CommentNextEmailRestrictionConfig;
@@ -15,6 +18,7 @@ import run.halo.app.plugin.ReactiveSettingFetcher;
 @RequiredArgsConstructor
 public class SettingConfigGetterImpl implements SettingConfigGetter {
     private final ReactiveSettingFetcher settingFetcher;
+    private final ObjectMapper objectMapper = JsonUtils.createObjectMapper();
 
     @Override
     public Mono<BasicConfig> getBasicConfig() {
@@ -30,14 +34,14 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
 
     @Override
     public Mono<QqProfileConfig> getQqProfileConfig() {
-        return settingFetcher.fetch(QqProfileConfig.GROUP, QqProfileConfig.class)
+        return fetchNested("avatar", "qqProfile", QqProfileConfig.class)
             .defaultIfEmpty(QqProfileConfig.empty())
             .onErrorReturn(QqProfileConfig.empty());
     }
 
     @Override
     public Mono<IpLocationConfig> getIpLocationConfig() {
-        return settingFetcher.fetch(IpLocationConfig.GROUP, IpLocationConfig.class)
+        return fetchNested("avatar", "ipLocation", IpLocationConfig.class)
             .defaultIfEmpty(IpLocationConfig.empty())
             .onErrorReturn(IpLocationConfig.empty());
     }
@@ -51,26 +55,35 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
 
     @Override
     public Mono<CommentNextEmailRestrictionConfig> getEmailRestrictionConfig() {
-        return settingFetcher.fetch(CommentNextEmailRestrictionConfig.GROUP, CommentNextEmailRestrictionConfig.class)
-            .defaultIfEmpty(new CommentNextEmailRestrictionConfig());
+        return fetchNested(
+            SecurityConfig.GROUP,
+            "emailRestriction",
+            CommentNextEmailRestrictionConfig.class
+        ).defaultIfEmpty(new CommentNextEmailRestrictionConfig());
     }
 
     @Override
     public Mono<BadgeConfig> getBadgeConfig() {
-        return settingFetcher.fetch(BadgeConfig.GROUP, BadgeConfig.class)
+        return fetchNested(ReactionConfig.GROUP, "badge", BadgeConfig.class)
             .defaultIfEmpty(BadgeConfig.empty());
     }
 
     @Override
     public Mono<CommentNextRankingConfig> getRankingConfig() {
-        return settingFetcher.fetch(CommentNextRankingConfig.GROUP, CommentNextRankingConfig.class)
-            .defaultIfEmpty(new CommentNextRankingConfig());
+        return fetchNested(
+            ReactionConfig.GROUP,
+            "ranking",
+            CommentNextRankingConfig.class
+        ).defaultIfEmpty(new CommentNextRankingConfig());
     }
 
     @Override
     public Mono<InteractionPlusConfig> getInteractionPlusConfig() {
-        return settingFetcher.fetch(InteractionPlusConfig.GROUP, InteractionPlusConfig.class)
-            .defaultIfEmpty(InteractionPlusConfig.empty())
+        return fetchNested(
+            BasicConfig.GROUP,
+            "interactionPlus",
+            InteractionPlusConfig.class
+        ).defaultIfEmpty(InteractionPlusConfig.empty())
             .onErrorReturn(InteractionPlusConfig.empty());
     }
 
@@ -82,7 +95,7 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
 
     @Override
     public Mono<EmoteConfig> getEmoteConfig() {
-        return settingFetcher.fetch(EmoteConfig.GROUP, EmoteConfig.class)
+        return fetchNested(UploadConfig.GROUP, "emote", EmoteConfig.class)
             .defaultIfEmpty(EmoteConfig.empty());
     }
 
@@ -94,7 +107,7 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
 
     @Override
     public Mono<ReportConfig> getReportConfig() {
-        return settingFetcher.fetch(ReportConfig.GROUP, ReportConfig.class)
+        return fetchNested(SecurityConfig.GROUP, "report", ReportConfig.class)
             .defaultIfEmpty(ReportConfig.empty());
     }
 
@@ -114,8 +127,11 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
         var aiConfig = settingFetcher.fetch(AiConfig.GROUP, AiConfig.class)
             .map(Optional::of)
             .defaultIfEmpty(Optional.empty());
-        var aiReviewSettings = settingFetcher.fetch(AiReviewSettings.GROUP, AiReviewSettings.class)
-            .map(Optional::of)
+        var aiReviewSettings = fetchNested(
+            AiConfig.GROUP,
+            "aiReview",
+            AiReviewSettings.class
+        ).map(Optional::of)
             .defaultIfEmpty(Optional.empty());
         var aiPromptSettings = fetchAiPromptSettings();
 
@@ -134,8 +150,11 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
         var aiConfig = settingFetcher.fetch(AiConfig.GROUP, AiConfig.class)
             .map(Optional::of)
             .defaultIfEmpty(Optional.empty());
-        var autoReplySettings = settingFetcher.fetch(AiAutoReplySettings.GROUP, AiAutoReplySettings.class)
-            .map(Optional::of)
+        var autoReplySettings = fetchNested(
+            AiConfig.GROUP,
+            "aiAutoReply",
+            AiAutoReplySettings.class
+        ).map(Optional::of)
             .defaultIfEmpty(Optional.empty());
         var aiPromptSettings = fetchAiPromptSettings();
 
@@ -146,6 +165,20 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
                     .map(settings -> applyAiAutoReplySettings(baseConfig, settings))
                     .orElseGet(AiConfig::empty);
                 return applyAiAutoReplyPromptSettings(autoReplyConfig, tuple.getT3());
+            });
+    }
+
+    private <T> Mono<T> fetchNested(String parentGroup, String childField, Class<T> type) {
+        return settingFetcher.fetch(parentGroup, JsonNode.class)
+            .mapNotNull(parentNode -> {
+                if (parentNode == null || !parentNode.isObject()) {
+                    return null;
+                }
+                var childNode = parentNode.get(childField);
+                if (childNode == null || !childNode.isObject()) {
+                    return null;
+                }
+                return objectMapper.convertValue(childNode, type);
             });
     }
 

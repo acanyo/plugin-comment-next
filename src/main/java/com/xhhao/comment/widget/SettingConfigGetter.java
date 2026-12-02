@@ -101,6 +101,7 @@ public interface SettingConfigGetter {
 
     @Data
     @Accessors(chain = true)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     class SecurityConfig {
         public static final String GROUP = "security";
 
@@ -283,6 +284,7 @@ public interface SettingConfigGetter {
     }
 
     @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
     class BasicConfig {
         public static final String GROUP = "basic";
         private int size;
@@ -343,6 +345,7 @@ public interface SettingConfigGetter {
 
     @Data
     @Accessors(chain = true)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     class UploadConfig {
         public static final String GROUP = "upload";
 
@@ -471,6 +474,7 @@ public interface SettingConfigGetter {
 
     @Data
     @Accessors(chain = true)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     class ReactionConfig {
         public static final String GROUP = "reaction";
 
@@ -570,6 +574,7 @@ public interface SettingConfigGetter {
 
     @Data
     @Accessors(chain = true)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     class AiConfig {
         public static final String GROUP = "ai";
 

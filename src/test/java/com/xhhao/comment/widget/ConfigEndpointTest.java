@@ -34,20 +34,38 @@ class ConfigEndpointTest {
             new CommentNextStyle("#356249", null, 12, "compact", "cards")));
         var configMap = new ConfigMap();
         configMap.setData(Map.of(
+            "basic", """
+                {"size":20,"editor":{"enableEmoji":false,"placeholder":"写点什么"},
+                 "interactionPlus":{"enabled":true}}
+                """,
             "avatar", """
                 {"fallbackAvatars":[{"url":"/upload/avatar.png"}],
-                 "apiKey":"private-value","provider":"legacy"}
+                 "apiKey":"private-value","provider":"legacy",
+                 "qqProfile":{"apiUrlTemplate":"private-qq"},
+                 "ipLocation":{"apiUrlTemplate":"private-ip"}}
                 """,
-            "qqProfile", "{\"apiUrlTemplate\":\"private-value\"}",
+            "upload", """
+                {"enabled":true,"emote":{"pageSize":30}}
+                """,
+            "reaction", """
+                {"enabled":true,
+                 "badge":{"enableFirstCommentBadge":true,"adminIdentifiers":[{"username":"secret-admin"}]},
+                 "ranking":{"excludedEmails":[{"email":"private-rank@example.com"}]}}
+                """,
             "security", """
                 {"captcha":{"anonymousCommentCaptcha":true,"type":"RECAPTCHA",
                  "turnstile":{"siteKey":"ts-site-key","secretKey":"ts-secret","apiServer":"legacy"},
                  "recaptcha":{"siteKey":"rc-site-key","secretKey":"rc-secret",
                    "version":"V3","scoreThreshold":0.6,"action":"comment",
-                   "apiServer":"https://www.google.com"}}}
+                   "apiServer":"https://www.google.com"}},
+                 "emailRestriction":{"enabled":true,"blockedEmails":[{"email":"private-admin@example.com"}]},
+                 "report":{"enabled":true,"commentEnabled":true}}
                 """,
-            "ai", "{\"assistant\":{\"assistantUserName\":\"bot\"}}",
-            "emailRestriction", "{\"enabled\":true,\"blockedEmails\":[{\"email\":\"private-admin@example.com\"}]}"
+            "ai", """
+                {"assistant":{"assistantUserName":"bot"},
+                 "aiAutoReply":{"enabled":true},
+                 "aiReview":{"enabled":true}}
+                """
         ));
         var assistant = new User();
         var metadata = new Metadata();
@@ -78,10 +96,24 @@ class ConfigEndpointTest {
             .jsonPath("$.appearance.lightAccent").isEqualTo("#356249")
             .jsonPath("$.appearance.radius").isEqualTo(12)
             .jsonPath("$.appearance.draft").doesNotExist()
+            .jsonPath("$.basic.size").isEqualTo(20)
+            .jsonPath("$.basic.editor").doesNotExist()
+            .jsonPath("$.editor.enableEmoji").isEqualTo(false)
+            .jsonPath("$.editor.placeholder").isEqualTo("写点什么")
+            .jsonPath("$.interactionPlus.enabled").isEqualTo(true)
             .jsonPath("$.avatar.fallbackAvatars[0].url").isEqualTo("/upload/avatar.png")
             .jsonPath("$.avatar.apiKey").doesNotExist()
             .jsonPath("$.avatar.provider").doesNotExist()
+            .jsonPath("$.avatar.qqProfile").doesNotExist()
+            .jsonPath("$.avatar.ipLocation").doesNotExist()
             .jsonPath("$.qqProfile").doesNotExist()
+            .jsonPath("$.ipLocation").doesNotExist()
+            .jsonPath("$.emote.pageSize").isEqualTo(30)
+            .jsonPath("$.badge.enableFirstCommentBadge").isEqualTo(true)
+            .jsonPath("$.badge.adminIdentifiers").doesNotExist()
+            .jsonPath("$.ranking").doesNotExist()
+            .jsonPath("$.reaction.ranking").doesNotExist()
+            .jsonPath("$.report.enabled").isEqualTo(true)
             .jsonPath("$.security.captcha.required").isEqualTo(true)
             .jsonPath("$.security.captcha.type").isEqualTo("RECAPTCHA")
             .jsonPath("$.security.captcha.turnstile.siteKey").isEqualTo("ts-site-key")
@@ -91,7 +123,10 @@ class ConfigEndpointTest {
             .jsonPath("$.security.captcha.recaptcha.version").isEqualTo("V3")
             .jsonPath("$.security.captcha.recaptcha.action").isEqualTo("comment")
             .jsonPath("$.security.captcha.recaptcha.apiServer").isEqualTo("https://www.google.com")
+            .jsonPath("$.security.emailRestriction").doesNotExist()
             .jsonPath("$.emailRestriction").doesNotExist()
+            .jsonPath("$.ai.aiAutoReply").doesNotExist()
+            .jsonPath("$.ai.aiReview").doesNotExist()
             .jsonPath("$.ai.assistantDisplayName").isEqualTo("拾光 bot")
             .jsonPath("$.ai.assistantMentionName").isEqualTo("@拾光 bot")
             .jsonPath("$.ai.assistantAvatar").isEqualTo("/upload/bot.png");

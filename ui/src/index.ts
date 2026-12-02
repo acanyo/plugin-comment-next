@@ -47,10 +47,22 @@ const IpLocationBackfillAction = defineAsyncComponent(
   () => import('./components/IpLocationBackfillAction.vue')
 );
 
+const SettingsMigrationAction = defineAsyncComponent(
+  () => import('./components/SettingsMigrationAction.vue')
+);
+
 export default definePlugin({
   components: {},
   formkit: {
     inputs: {
+      commentNextSettingsMigrate: createInput(SettingsMigrationAction, {
+        features: [
+          (node) => {
+            node.props.ignore = true;
+            node.parent = null;
+          },
+        ],
+      }),
       commentNextIpLocationBackfill: createInput(IpLocationBackfillAction, {
         features: [
           (node) => {

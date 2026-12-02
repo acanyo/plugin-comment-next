@@ -141,6 +141,7 @@ public class ConfigEndpoint implements CustomEndpoint {
         return client.fetch(ConfigMap.class, context.getConfigMapName())
             .map(this::toConfigNode)
             .defaultIfEmpty(objectMapper.createObjectNode())
+            .map(this::extractNestedGroups)
             .map(this::flattenAiGroupedFields)
             .flatMap(config -> applyCaptchaAudience(config, request))
             .map(this::removeSensitiveFields)
@@ -150,6 +151,25 @@ public class ConfigEndpoint implements CustomEndpoint {
             .flatMap(this::appendInteractionPlusAvailability)
             .flatMap(this::appendPublishedStyle)
             .flatMap(rootNode -> ServerResponse.ok().cacheControl(org.springframework.http.CacheControl.noStore()).bodyValue(rootNode));
+    }
+
+    private ObjectNode extractNestedGroups(ObjectNode rootNode) {
+        promoteChildGroup(rootNode, "basic", "editor", "editor");
+        promoteChildGroup(rootNode, "basic", INTERACTION_PLUS_GROUP, INTERACTION_PLUS_GROUP);
+        promoteChildGroup(rootNode, UPLOAD_GROUP, "emote", "emote");
+        promoteChildGroup(rootNode, "reaction", BADGE_GROUP, BADGE_GROUP);
+        promoteChildGroup(rootNode, SECURITY_GROUP, "report", "report");
+        return rootNode;
+    }
+
+    private void promoteChildGroup(ObjectNode rootNode, String parentGroup, String childField, String targetGroup) {
+        if (!(rootNode.get(parentGroup) instanceof ObjectNode parentNode)) {
+            return;
+        }
+        var child = parentNode.remove(childField);
+        if (child instanceof ObjectNode childObject) {
+            rootNode.set(targetGroup, childObject);
+        }
     }
 
     private Mono<ObjectNode> applyCaptchaAudience(ObjectNode root, ServerRequest request) {
@@ -206,7 +226,10 @@ public class ConfigEndpoint implements CustomEndpoint {
         rootNode.remove(List.of(
             AI_REVIEW_GROUP,
             AI_PROMPTS_GROUP,
+            "aiAutoReply",
             QQ_PROFILE_GROUP,
+            "ipLocation",
+            "ranking",
             CommentNextEmailRestrictionConfig.GROUP
         ));
 
@@ -226,8 +249,14 @@ public class ConfigEndpoint implements CustomEndpoint {
             }
         }
 
+        var reactionValue = rootNode.get("reaction");
+        if (reactionValue instanceof ObjectNode reactionNode) {
+            reactionNode.remove("ranking");
+        }
+
         var securityValue = rootNode.get(SECURITY_GROUP);
         if (securityValue instanceof ObjectNode securityNode) {
+            securityNode.remove(CommentNextEmailRestrictionConfig.GROUP);
             removeCaptchaSensitiveFields(securityNode);
         }
 
@@ -243,6 +272,8 @@ public class ConfigEndpoint implements CustomEndpoint {
                 AI_MENTION_GROUP,
                 AI_MODEL_GROUP,
                 AI_PROMPT_GROUP,
+                AI_REVIEW_GROUP,
+                "aiAutoReply",
                 LANGUAGE_MODEL_NAME,
                 MAX_OUTPUT_TOKENS,
                 TEMPERATURE,
