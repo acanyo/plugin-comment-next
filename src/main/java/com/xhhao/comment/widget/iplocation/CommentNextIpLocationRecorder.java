@@ -26,12 +26,22 @@ class CommentNextIpLocationRecorder {
 
     <E extends AbstractExtension> Mono<Outcome> record(Class<E> type, String name,
         Function<E, ? extends Comment.BaseCommentSpec> specOf) {
+        return record(type, name, specOf, locations::resolve);
+    }
+
+    <E extends AbstractExtension> Mono<Outcome> recordOffline(Class<E> type, String name,
+        Function<E, ? extends Comment.BaseCommentSpec> specOf) {
+        return record(type, name, specOf, locations::resolveOffline);
+    }
+
+    private <E extends AbstractExtension> Mono<Outcome> record(Class<E> type, String name,
+        Function<E, ? extends Comment.BaseCommentSpec> specOf, Function<String, Mono<String>> lookup) {
         return Mono.defer(() -> client.fetch(type, name))
             .filter(this::needsLocation)
             .mapNotNull(specOf)
             .mapNotNull(Comment.BaseCommentSpec::getIpAddress)
             .filter(StringUtils::hasText)
-            .flatMap(ip -> locations.resolve(ip)
+            .flatMap(ip -> lookup.apply(ip)
                 .defaultIfEmpty("")
                 .flatMap(location -> {
                     if (!StringUtils.hasText(location)) {

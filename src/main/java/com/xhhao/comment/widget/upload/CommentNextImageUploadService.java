@@ -41,13 +41,13 @@ public class CommentNextImageUploadService {
                 var file = tuple.getT1();
                 var config = tuple.getT2();
                 return actionGuard.verify(request, CommentNextAction.IMAGE_UPLOAD, securityPolicy(config))
-                    .flatMap(actor -> upload(file, config, actor));
+                    .flatMap(actor -> upload(file, config, actor, request.headers().firstHeader(UploadIdentity.TOKEN_HEADER)));
             });
     }
 
     private Mono<ImageUploadResult> upload(FilePart file,
                                            SettingConfigGetter.UploadConfig config,
-                                           CommentNextActionActor actor) {
+                                           CommentNextActionActor actor, String token) {
         var providerType = providerType(config, actor);
         if (providerType == ImageUploadProviderType.DISABLED) {
             return Mono.error(new ResponseStatusException(
@@ -72,7 +72,7 @@ public class CommentNextImageUploadService {
             actor,
             new SizeLimitedFilePart(uploadFile, maxSizeBytes),
             config,
-            providerType
+            providerType, token == null ? null : UploadIdentity.credential(token)
         ));
     }
 

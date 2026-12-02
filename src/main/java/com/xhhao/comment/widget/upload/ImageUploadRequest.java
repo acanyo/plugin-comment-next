@@ -8,6 +8,7 @@ public record ImageUploadRequest(
     CommentNextActionActor actor,
     FilePart file,
     SettingConfigGetter.UploadConfig config,
-    ImageUploadProviderType provider
+    ImageUploadProviderType provider,
+    String credential
 ) {
 }

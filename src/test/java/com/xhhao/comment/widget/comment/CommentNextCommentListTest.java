@@ -218,6 +218,38 @@ class CommentNextCommentListTest {
         assertNull(service.locate(location("latest", "reply", "target")).block());
     }
 
+    @Test
+    void privateReplyDetailRequiresAnApprovedReplyAndItsActualRecipient() {
+        var owner = new Comment.CommentOwner();
+        owner.setKind("User");
+        owner.setName("reader");
+        pin.getSpec().setOwner(owner);
+        var target = reply("secret");
+        target.getSpec().setHidden(true);
+        var quoted = reply("quoted");
+        quoted.getSpec().setOwner(owner);
+        when(client.fetch(Comment.class, "pin")).thenReturn(Mono.just(pin));
+        when(client.fetch(Reply.class, "secret")).thenReturn(Mono.just(target));
+        when(client.fetch(Reply.class, "quoted")).thenReturn(Mono.just(quoted));
+        var query = query("latest", 1);
+        assertNull(service.detail("pin", "secret", query).block());
+        when(access.getCurrentAccess()).thenReturn(Mono.just(new CommentNextAccessContext("reader", false)));
+        assertEquals("secret", service.detail("pin", "secret", query).block().at("/replies/items/0/metadata/name").asText());
+        target.getSpec().setQuoteReply("quoted");
+        assertEquals("secret", service.detail("pin", "secret", query).block().at("/replies/items/0/metadata/name").asText());
+        quoted.getSpec().setCommentName("another-parent");
+        assertNull(service.detail("pin", "secret", query).block());
+        quoted.getSpec().setCommentName("pin");
+        quoted.getMetadata().setDeletionTimestamp(Instant.now());
+        assertNull(service.detail("pin", "secret", query).block());
+        target.getSpec().setQuoteReply(null);
+        target.getSpec().setApproved(false);
+        assertNull(service.detail("pin", "secret", query).block());
+        target.getSpec().setApproved(true);
+        when(access.getCurrentAccess()).thenReturn(Mono.just(new CommentNextAccessContext("other", false)));
+        assertNull(service.detail("pin", "secret", query).block());
+    }
+
     private void stubLists(Condition visibility, List<Comment> ordinary) {
         var all = ListOptions.builder()
             .andQuery(isNull("metadata.deletionTimestamp"))

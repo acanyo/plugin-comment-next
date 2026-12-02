@@ -11,6 +11,8 @@ export interface CommentNextComposerSubmitPayload {
   snippet?: CommentNextSnippetAnchor;
   content: string;
   hidden: boolean;
+  allowNotification?: boolean;
+  media?: import('../services/image-draft-store').DraftMedia;
   captchaCode: string;
   owner?: CommentNextComposerOwner;
 }

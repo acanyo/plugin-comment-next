@@ -339,6 +339,7 @@ async function renderAltcha(isCancelled: () => boolean) {
     }
 
     attachAltchaListeners(altchaElement, isCancelled);
+    if (captchaConfig?.altcha?.automatic) await altchaElement.verify?.();
     scheduleAltchaStyleSync();
     providerReady = true;
     providerLoading = false;

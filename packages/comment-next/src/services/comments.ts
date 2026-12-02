@@ -40,7 +40,13 @@ interface FetchRepliesOptions {
   signal?: AbortSignal;
 }
 
+import type { DraftMedia } from './image-draft-store';
+import { submitWithImages } from './image-submission';
+
 interface CreateCommentOptions {
+  allowNotification?: boolean;
+  media?: DraftMedia;
+  uploadHeaders?: Record<string, string>;
   snippet?: CommentNextSnippetAnchor;
   baseUrl?: string;
   group: string;
@@ -65,6 +71,10 @@ interface UpvoteOptions {
 }
 
 interface CreateReplyOptions {
+  hidden?: boolean;
+  allowNotification?: boolean;
+  media?: DraftMedia;
+  uploadHeaders?: Record<string, string>;
   baseUrl?: string;
   commentName: string;
   content: string;
@@ -97,6 +107,7 @@ interface HaloCommentRequest {
 }
 
 interface HaloReplyRequest {
+  hidden?: boolean;
   raw: string;
   content: string;
   allowNotification: boolean;
@@ -130,6 +141,7 @@ interface HaloCommentPage {
 }
 
 interface HaloComment {
+  permalink?: string;
   replyToName?: string;
   metadata?: {
     name?: string;
@@ -150,6 +162,7 @@ interface HaloComment {
     identity?: CommentNextComment['author']['identity'];
   };
   spec?: {
+    subjectRef?: { group: string; kind: string; name: string };
     content?: string;
     creationTime?: string;
     approved?: boolean;
@@ -363,6 +376,21 @@ export async function fetchReplyPage(
 export async function createComment(
   options: CreateCommentOptions
 ): Promise<CommentNextComment> {
+  if (options.media) {
+    const { media, ...rest } = options;
+    const fingerprint = JSON.stringify(createCommentRequest(options));
+    return submitWithImages(
+      options.baseUrl ?? '',
+      media,
+      fingerprint,
+      (headers) => createComment({ ...rest, uploadHeaders: headers }),
+      (id) =>
+        adaptHaloComment({
+          metadata: { name: id },
+          spec: { content: options.content, hidden: options.hidden },
+        })
+    );
+  }
   const response = await fetch(
     resolveApiUrl(options.baseUrl, '/apis/api.halo.run/v1alpha1/comments'),
     {
@@ -371,6 +399,7 @@ export async function createComment(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...options.uploadHeaders,
         ...getCaptchaCodeHeader(options.captchaCode ?? ''),
       },
       body: JSON.stringify(createCommentRequest(options)),
@@ -425,6 +454,21 @@ export async function upvoteCommentTarget(
 export async function createReply(
   options: CreateReplyOptions
 ): Promise<CommentNextComment> {
+  if (options.media) {
+    const { media, ...rest } = options;
+    const fingerprint = JSON.stringify(createReplyRequest(options));
+    return submitWithImages(
+      options.baseUrl ?? '',
+      media,
+      fingerprint,
+      (headers) => createReply({ ...rest, uploadHeaders: headers }),
+      (id) =>
+        adaptHaloComment({
+          metadata: { name: id },
+          spec: { content: options.content, hidden: options.hidden },
+        })
+    );
+  }
   const response = await fetch(
     resolveApiUrl(
       options.baseUrl,
@@ -436,6 +480,7 @@ export async function createReply(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...options.uploadHeaders,
         ...getCaptchaCodeHeader(options.captchaCode ?? ''),
       },
       body: JSON.stringify(createReplyRequest(options)),
@@ -469,7 +514,7 @@ function createCommentRequest(
   const request: HaloCommentRequest = {
     raw: snippetRaw(content, options.snippet),
     content,
-    allowNotification: true,
+    allowNotification: options.allowNotification ?? true,
     hidden: Boolean(options.hidden),
     subjectRef: {
       group: options.group,
@@ -498,9 +543,10 @@ function createReplyRequest(options: CreateReplyOptions): HaloReplyRequest {
   const request: HaloReplyRequest = {
     raw: content,
     content,
-    allowNotification: true,
+    allowNotification: options.allowNotification ?? true,
   };
 
+  if (options.hidden) request.hidden = true;
   if (options.quoteReply) {
     request.quoteReply = options.quoteReply;
   }
@@ -562,6 +608,33 @@ function adaptHaloCommentPage(
   };
 }
 
+export async function fetchCommentDetail(
+  options: FetchCommentsOptions,
+  parent: string,
+  reply?: string
+) {
+  const url = new URL(
+    resolveApiUrl(
+      options.baseUrl,
+      COMMENTS_ENDPOINT + '/' + encodeURIComponent(parent) + '/detail'
+    ),
+    window.location.origin
+  );
+  for (const key of ['group', 'kind', 'name', 'version'] as const)
+    url.searchParams.set(key, options[key]);
+  url.searchParams.set('withReplies', String(!reply));
+  url.searchParams.set('replySize', String(options.replySize ?? 10));
+  if (reply) url.searchParams.set('reply', reply);
+  const response = await fetch(url, {
+    credentials: 'include',
+    cache: 'no-store',
+    signal: options.signal,
+  });
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw new Error('讨论加载失败，请重试。');
+  return adaptHaloComment(await response.json());
+}
+
 export function adaptHaloComment(comment: HaloComment): CommentNextComment {
   const owner = comment.owner ?? {};
   const specOwner = comment.spec?.owner ?? {};
@@ -572,6 +645,7 @@ export function adaptHaloComment(comment: HaloComment): CommentNextComment {
 
   return {
     id: comment.metadata?.name || crypto.randomUUID(),
+    permalink: comment.permalink,
     content: comment.spec?.content ?? '',
     creationTime:
       comment.spec?.creationTime ?? comment.metadata?.creationTimestamp,

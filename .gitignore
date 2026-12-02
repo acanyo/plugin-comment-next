@@ -59,6 +59,7 @@ nbdist/
 *.nar
 *.ear
 *.zip
+!/gradle/ip-location/databases.zip
 *.tar.gz
 *.rar
 

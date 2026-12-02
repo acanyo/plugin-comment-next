@@ -30,8 +30,10 @@ class CommentNextIpLocationServiceTest {
     private final SettingConfigGetter.IpLocationConfig config = new SettingConfigGetter.IpLocationConfig()
         .setOnlineLookupEnabled(true);
 
+    private final IpLocationResolver offline = mock(IpLocationResolver.class);
+
     private final CommentNextIpLocationService service = new CommentNextIpLocationService(
-        client, new CommentNextIpLocationCache(), settings);
+        client, new CommentNextIpLocationCache(), settings, offline);
 
     @BeforeEach
     void setUp() {
@@ -46,17 +48,19 @@ class CommentNextIpLocationServiceTest {
             {"enabled":true,"offlineFallback":false}
             """,
             SettingConfigGetter.IpLocationConfig.class);
+        when(offline.resolve("8.8.8.8")).thenReturn("美国");
         when(settings.getIpLocationConfig()).thenReturn(Mono.just(previousSettings));
 
-        assertEquals("", service.resolve("8.8.8.8").block(Duration.ofMillis(500)));
+        assertEquals("美国", service.resolve("8.8.8.8").block(Duration.ofSeconds(2)));
         verifyNoInteractions(client);
     }
 
     @Test
     void defaultsToNoOnlineQueries() {
+        when(offline.resolve("8.8.8.8")).thenReturn("美国");
         when(settings.getIpLocationConfig()).thenReturn(Mono.just(new SettingConfigGetter.IpLocationConfig()));
 
-        assertEquals("", service.resolve("8.8.8.8").block(Duration.ofMillis(500)));
+        assertEquals("美国", service.resolve("8.8.8.8").block(Duration.ofSeconds(2)));
         verifyNoInteractions(client);
     }
 

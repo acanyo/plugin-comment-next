@@ -9,6 +9,7 @@ import type {
   CommentNextSecurityConfig,
   CommentNextUploadConfig,
 } from './services/config';
+import { useWidgetSettings } from './services/widget-context';
 import type { CommentNextComment } from './types/comment';
 import type { CommentNextComposerSubmitPayload } from './types/composer';
 import type { CommentNextEmotePack } from './types/emote';
@@ -50,6 +51,7 @@ const {
   onCreated?: (reply: CommentNextComment) => void;
 } = $props();
 
+const settings = useWidgetSettings();
 const targetReady = $derived(Boolean(commentId));
 const draftTarget = $derived(
   targetReady
@@ -74,6 +76,9 @@ async function handleSubmit(payload: CommentNextComposerSubmitPayload) {
     content: payload.content,
     allowedLottieHosts: emoteConfig?.allowedHosts,
     captchaCode: payload.captchaCode,
+    allowNotification: payload.allowNotification,
+    media: payload.media,
+    hidden: payload.hidden,
     quoteReply: quoteReply?.id,
     owner: payload.owner,
   });
@@ -105,7 +110,7 @@ async function handleSubmit(payload: CommentNextComposerSubmitPayload) {
   variant="reply"
   compact
   showHeader
-  enablePrivate={false}
+  enablePrivate={settings()?.basic?.enablePrivateComment ?? false}
   submitLabel="发布回复"
   loginLabel="登录后回复"
   onSubmit={handleSubmit}

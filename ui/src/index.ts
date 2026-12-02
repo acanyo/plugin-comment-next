@@ -263,6 +263,7 @@ export default definePlugin({
       CommentRankingSidebarBlockExtension,
     ],
     'comment:editor:replace': () => ({
+      supportsEditing: true,
       component: markRaw(ConsoleCommentEditor),
     }),
     'comment:list-item:content:replace': () => ({

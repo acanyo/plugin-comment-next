@@ -9,7 +9,7 @@ import {
   fetchLinkedCommentPage,
   type LinkedReplyPage,
 } from './services/comment-location';
-import { fetchCommentPage } from './services/comments';
+import { fetchCommentDetail, fetchCommentPage } from './services/comments';
 import type {
   CommentNextAiConfig,
   CommentNextAvatarConfig,
@@ -85,6 +85,29 @@ const {
   emotePacks?: CommentNextEmotePack[];
 } = $props();
 
+let refreshRevision = $state(0);
+let detail = $state(false);
+let detailReply = $state('');
+function pageFromUrl() {
+  const value = Number(new URL(location.href).searchParams.get('comment-page'));
+  return Number.isSafeInteger(value) && value > 0 ? value : 1;
+}
+function writePage(next: number, push: boolean) {
+  if (demoData) return;
+  const url = new URL(location.href);
+  if (next === 1) url.searchParams.delete('comment-page');
+  else url.searchParams.set('comment-page', String(next));
+  if (parseCommentAnchor(url.hash)) url.hash = '';
+  if (url.href !== location.href)
+    history[push ? 'pushState' : 'replaceState'](history.state, '', url);
+}
+function returnToList() {
+  writePage(pageFromUrl(), true);
+  void loadComments(pageFromUrl());
+}
+function onPopState() {
+  void loadComments(pageFromUrl(), parseCommentAnchor(location.hash));
+}
 let comments = $state<CommentNextComment[]>([]);
 let page = $state(1);
 let total = $state(0);
@@ -120,7 +143,7 @@ const sortOptions: Array<{ label: string; value: CommentNextCommentSort }> = [
 const aiMentionName = $derived(resolveAiMentionName(aiConfig));
 
 onMount(() => {
-  void loadComments(1, parseCommentAnchor(window.location.hash));
+  void loadComments(pageFromUrl(), parseCommentAnchor(window.location.hash));
 
   const handleCreated = () => {
     if (pendingLoad?.target) return;
@@ -132,10 +155,20 @@ onMount(() => {
   };
 
   window.addEventListener('halo:comment:created', handleCreated);
+  const section = listElement;
+  const handleManaged = () => {
+    void loadComments(page, parseCommentAnchor(location.hash)).then((ok) => {
+      if (ok) refreshRevision++;
+    });
+  };
+  section?.addEventListener('comment-next-managed', handleManaged);
+  window.addEventListener('popstate', onPopState);
   window.addEventListener('hashchange', handleHashChange);
 
   return () => {
     window.removeEventListener('halo:comment:created', handleCreated);
+    section?.removeEventListener('comment-next-managed', handleManaged);
+    window.removeEventListener('popstate', onPopState);
     window.removeEventListener('hashchange', handleHashChange);
     pendingLoad?.controller.abort();
     clearHighlight?.();
@@ -148,12 +181,13 @@ function handleHashChange() {
   clearHighlight?.();
   anchorMessage = '';
   if (!target) {
-    if (pendingLoad?.target) void loadComments(page);
+    if (pendingLoad?.target || detail) void loadComments(pageFromUrl());
     return;
   }
 
   clearRefreshTimers();
-  if (!pendingLoad && focusLinkedTarget(target)) return;
+  if (!target.parent && !detail && !pendingLoad && focusLinkedTarget(target))
+    return;
   void loadComments(page, target);
 }
 
@@ -166,8 +200,11 @@ function focusLinkedTarget(target: CommentAnchorTarget): boolean {
 }
 
 async function refreshComments(options: { scrollIntoView?: boolean } = {}) {
-  if ((await loadComments(1)) && options.scrollIntoView)
-    scrollCommentsIntoView();
+  const target = detail ? parseCommentAnchor(location.hash) : undefined;
+  if (await loadComments(1, target)) {
+    if (!target && pageFromUrl() !== 1) writePage(1, false);
+    if (options.scrollIntoView) scrollCommentsIntoView();
+  }
 }
 
 function clearRefreshTimers() {
@@ -186,8 +223,10 @@ async function selectPage(
   }
 
   clearRefreshTimers();
-  if ((await loadComments(normalizedPage)) && options.scrollIntoView)
-    scrollCommentsIntoView();
+  if (await loadComments(normalizedPage)) {
+    writePage(page, true);
+    if (options.scrollIntoView) scrollCommentsIntoView();
+  }
 }
 
 async function selectSort(nextSortMode: CommentNextCommentSort) {
@@ -209,6 +248,8 @@ async function loadComments(
   const controller = new AbortController();
   const request = { controller, target };
   pendingLoad = request;
+  detail = Boolean(target?.parent);
+  detailReply = target?.parent && target.kind === 'reply' ? target.id : '';
   errorMessage = '';
   anchorMessage = '';
   loading = true;
@@ -241,13 +282,38 @@ async function loadComments(
       separatePinned: false,
       signal: controller.signal,
     };
-    const linked = target
-      ? await fetchLinkedCommentPage(options, target).catch((error) => {
-          if (controller.signal.aborted) throw error;
-          console.warn('Failed to locate linked comment', error);
-          return undefined;
-        })
-      : undefined;
+    if (target?.parent) {
+      const comment = await fetchCommentDetail(
+        options,
+        target.parent,
+        detailReply || undefined
+      );
+      if (controller.signal.aborted) return false;
+      if (comment) {
+        applyCommentPage({
+          page: 1,
+          size: 1,
+          total: 1,
+          totalPages: 1,
+          hasNext: false,
+          hasPrevious: false,
+          items: [comment],
+        });
+        await tick();
+        if (!controller.signal.aborted) focusLinkedTarget(target);
+        return true;
+      }
+      detail = false;
+      detailReply = '';
+    }
+    const linked =
+      target && !target.parent
+        ? await fetchLinkedCommentPage(options, target).catch((error) => {
+            if (controller.signal.aborted) throw error;
+            console.warn('Failed to locate linked comment', error);
+            return undefined;
+          })
+        : undefined;
     if (controller.signal.aborted) return false;
     const data = linked?.data ?? (await fetchCommentPage(options));
     if (controller.signal.aborted) return false;
@@ -268,7 +334,8 @@ async function loadComments(
   } catch (error) {
     if (controller.signal.aborted) return false;
     console.error(error);
-    errorMessage = '评论列表加载失败';
+    errorMessage =
+      detail && error instanceof Error ? error.message : '评论列表加载失败';
     applyCommentPage();
     return false;
   } finally {
@@ -396,6 +463,7 @@ function resolvePaginationItems(
 
 {#snippet renderComment(comment: CommentNextComment)}
   <CommentNextCommentItem
+    {detailReply}
     {baseUrl}
     {comment}
     badges={resolveCommentBadges(comment, { isFirstComment: isFirstComment(comment), config: badgeConfig })}
@@ -423,6 +491,9 @@ function resolvePaginationItems(
 
 <section bind:this={listElement} class="comment-next-comments" aria-label="评论列表" aria-busy={loading}>
   <div class="comment-next-comments-bar">
+    {#if detail}
+      <button type="button" class="comment-next-comments-page-control" onclick={returnToList}>返回评论列表</button>
+    {:else}
     <div class="comment-next-comments-tabs" role="group" aria-label="评论排序">
       {#each sortOptions as option}
         <button
@@ -436,6 +507,7 @@ function resolvePaginationItems(
         </button>
       {/each}
     </div>
+    {/if}
     {#if errorMessage}
       <button class="comment-next-comments-retry" type="button" onclick={() => loadComments(page, parseCommentAnchor(window.location.hash))}>
         <CommentNextIcon name="refresh" size={13} />
@@ -454,7 +526,7 @@ function resolvePaginationItems(
     <CommentNextCommentSkeleton />
   {:else if visibleComments.length}
     <div class="comment-next-comments-list">
-      {#each visibleComments as comment (comment.id)}
+      {#each visibleComments as comment (comment.id + '/' + refreshRevision + '/' + detailReply)}
         {@render renderComment(comment)}
       {/each}
     </div>

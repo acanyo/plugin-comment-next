@@ -7,6 +7,7 @@ import CommentNextCommentMeta from './CommentNextCommentMeta.svelte';
 import CommentNextContent from './CommentNextContent.svelte';
 import CommentNextHipAuthor from './CommentNextHipAuthor.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
+import CommentNextManage from './CommentNextManage.svelte';
 import CommentNextReactionButton from './CommentNextReactionButton.svelte';
 import CommentNextReportButton from './CommentNextReportButton.svelte';
 import { upvoteCommentTarget } from './services/comments';
@@ -17,11 +18,19 @@ import type {
   CommentNextReportConfig,
 } from './services/config';
 import { hasAuthorIdentity } from './services/interaction-plus';
+import {
+  useCommentManager,
+  useWidgetSettings,
+} from './services/widget-context';
 import type {
   CommentNextBadgeConfig,
   CommentNextComment,
 } from './types/comment';
-import { commentAnchor, getCommentAnchorHref } from './utils/comment-anchor';
+import {
+  commentAnchor,
+  getCommentAnchorHref,
+  nativeCommentLink,
+} from './utils/comment-anchor';
 import {
   COMMENT_NEXT_UPVOTED_REPLIES_KEY,
   hasRememberedUpvote,
@@ -30,9 +39,14 @@ import {
   rememberUpvoteCount,
 } from './utils/upvote';
 
+const settings = useWidgetSettings();
+const canManage = useCommentManager();
+// biome-ignore lint/style/useConst: Updated in the template via toggle and bind:open.
+let manageOpen = $state(false);
 const {
   baseUrl = '',
   reply,
+  parentName,
   badgeConfig = {},
   replyToName = '',
   replying = false,
@@ -49,6 +63,7 @@ const {
 }: {
   baseUrl?: string;
   reply: CommentNextComment;
+  parentName?: string;
   badgeConfig?: CommentNextBadgeConfig;
   replyToName?: string;
   replying?: boolean;
@@ -112,13 +127,18 @@ async function handleAnchorClick(event: MouseEvent) {
     return;
   }
 
-  const href = getCommentAnchorHref('reply', reply.id);
+  const href =
+    reply.permalink ||
+    (parentName
+      ? nativeCommentLink(parentName, reply.id)
+      : getCommentAnchorHref('reply', reply.id));
+  const url = new URL(href, location.href);
+  if (!['https:', 'http:'].includes(url.protocol)) return;
   event.preventDefault();
   try {
-    window.history.replaceState(null, '', href);
-    await navigator.clipboard.writeText(
-      new URL(href, window.location.href).href
-    );
+    if (url.origin === location.origin && url.pathname === location.pathname)
+      history.replaceState(history.state, '', url);
+    await navigator.clipboard.writeText(url.href);
     linkCopied = true;
     if (linkCopyTimer !== undefined) {
       window.clearTimeout(linkCopyTimer);
@@ -128,7 +148,8 @@ async function handleAnchorClick(event: MouseEvent) {
       linkCopyTimer = undefined;
     }, 1800);
   } catch {
-    window.location.hash = href;
+    if (url.origin === location.origin && url.pathname === location.pathname)
+      window.location.hash = url.hash;
   }
 }
 
@@ -164,9 +185,32 @@ async function handleUpvote() {
     console.warn('Failed to upvote reply', error);
   }
 }
+let replyElement: HTMLElement;
+function highlightQuote(navigate: boolean) {
+  const root = replyElement?.getRootNode() as Document | ShadowRoot | undefined;
+  const target = root?.getElementById(
+    'comment-next-reply-' + reply.quoteReplyId
+  );
+  if (!target) {
+    if (navigate && parentName && reply.quoteReplyId)
+      window.location.hash = nativeCommentLink(parentName, reply.quoteReplyId);
+    return;
+  }
+  target.animate?.(
+    [
+      { backgroundColor: 'var(--halo-cw-primary-3-color, #dbeafe)' },
+      { backgroundColor: 'transparent' },
+    ],
+    1200
+  );
+  if (navigate) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }
+}
 </script>
 
-<article
+<article bind:this={replyElement}
   use:commentAnchor={{ kind: 'reply', id: reply.id }}
   class="comment-next-reply-item"
 >
@@ -221,11 +265,21 @@ async function handleUpvote() {
           {/if}
         </span>
       {/if}
+      {#if reply.private && settings()?.basic?.showPrivateCommentBadge !== false}
+        <span class="comment-next-reply-state comment-next-reply-state-private">
+          <CommentNextIcon name="lock" size={11} />
+          私密
+        </span>
+      {/if}
       {#if reply.approved === false}
         <span class="comment-next-reply-state">待审核</span>
       {/if}
       {#if replyToName}
-        <span class="comment-next-reply-to">回复 <strong>@{replyToName}</strong></span>
+        {#if reply.quoteReplyId}
+          <button type="button" class="comment-next-reply-to" onfocus={() => highlightQuote(false)} onmouseenter={() => highlightQuote(false)} onclick={() => highlightQuote(true)}>回复 <strong>@{replyToName}</strong></button>
+        {:else}
+          <span class="comment-next-reply-to">回复 <strong>@{replyToName}</strong></span>
+        {/if}
       {/if}
     </header>
 
@@ -276,7 +330,7 @@ async function handleUpvote() {
       <a
         class="comment-next-reply-anchor"
         class:comment-next-reply-anchor-copied={linkCopied}
-        href={getCommentAnchorHref('reply', reply.id)}
+        href={reply.permalink || (parentName ? nativeCommentLink(parentName, reply.id) : getCommentAnchorHref('reply', reply.id))}
         aria-label={linkCopied ? '已复制回复链接' : '复制并定位到此回复'}
         title={linkCopied ? '已复制链接' : '复制回复链接'}
         onclick={handleAnchorClick}
@@ -284,7 +338,21 @@ async function handleUpvote() {
         <CommentNextIcon name={linkCopied ? 'check' : 'link'} size={13} />
         {linkCopied ? '已复制' : '链接'}
       </a>
+      {#if canManage()}
+        <button
+          class="comment-next-reply-manage-trigger"
+          type="button"
+          aria-label="管理回复"
+          aria-expanded={manageOpen}
+          onclick={() => (manageOpen = !manageOpen)}
+        >
+          <CommentNextIcon name="sliders" size={13} />
+          管理
+        </button>
+      {/if}
     </div>
+
+    <CommentNextManage {baseUrl} entry={reply} resource="replies" bind:open={manageOpen} />
   </div>
 </article>
 
@@ -379,10 +447,16 @@ async function handleUpvote() {
   }
 
   .comment-next-reply-state {
-    --at-apply: inline-flex h-5 items-center rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
+    --at-apply: inline-flex h-5 items-center gap-1 rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
     border-color: color-mix(in srgb, #d97706 28%, transparent);
     background: color-mix(in srgb, #f59e0b 12%, transparent);
     color: #b45309;
+  }
+
+  .comment-next-reply-state-private {
+    border-color: var(--comment-next-border-subtle-color, #e3e9f0);
+    background: var(--comment-next-pill-bg-color, #f1f5f9);
+    color: var(--comment-next-muted-color, #64748b);
   }
 
   .comment-next-reply-to strong {
@@ -419,14 +493,18 @@ async function handleUpvote() {
 
   @media (hover: hover) and (pointer: fine) {
     .comment-next-reply-anchor,
+    .comment-next-reply-manage-trigger,
     .comment-next-reply-actions :global(.comment-next-report-button) {
       opacity: 0.45;
     }
 
     .comment-next-reply-item:hover .comment-next-reply-anchor,
+    .comment-next-reply-item:hover .comment-next-reply-manage-trigger,
     .comment-next-reply-item:hover .comment-next-reply-actions :global(.comment-next-report-button),
     .comment-next-reply-item:focus-within .comment-next-reply-anchor,
+    .comment-next-reply-item:focus-within .comment-next-reply-manage-trigger,
     .comment-next-reply-item:focus-within .comment-next-reply-actions :global(.comment-next-report-button),
+    .comment-next-reply-manage-trigger[aria-expanded='true'],
     .comment-next-reply-anchor-copied {
       opacity: 1;
     }

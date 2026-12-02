@@ -5,8 +5,13 @@ import com.xhhao.comment.widget.interactionplus.AuthorIdentityLoader;
 
 record CommentNextBadgeContext(
     SettingConfigGetter.BadgeConfig settings,
-    AuthorIdentityLoader identityLoader
+    AuthorIdentityLoader identityLoader,
+    SettingConfigGetter.AvatarServiceConfig avatar
 ) {
+
+    CommentNextBadgeContext(SettingConfigGetter.BadgeConfig settings, AuthorIdentityLoader identities) {
+        this(settings, identities, new SettingConfigGetter.AvatarServiceConfig());
+    }
 
     CommentNextBadgeContext {
         settings = settings == null ? SettingConfigGetter.BadgeConfig.empty() : settings;

@@ -16,6 +16,7 @@
       commandMenuOpen: { reflect: true, type: "Boolean", attribute: "command-menu-open" },
       inlineSuggestion: { reflect: true, type: "Boolean", attribute: "inline-suggestion" },
       selectionTools: { reflect: true, type: "Boolean", attribute: "selection-tools" },
+      initialContent: { type: "String", attribute: "initial-content" },
       placeholder: { reflect: true, type: "String", attribute: "placeholder" },
       autoFocus: { reflect: true, type: "Boolean", attribute: "auto-focus" },
       editorOnly: { reflect: true, type: "Boolean", attribute: "editor-only" },
@@ -63,6 +64,7 @@ let {
   commandMenuOpen = false,
   inlineSuggestion = false,
   selectionTools = false,
+  initialContent = '',
   placeholder = '写下你的评论...',
   autoFocus = false,
   editorOnly = false,
@@ -92,6 +94,7 @@ let {
   commandMenuOpen?: boolean;
   inlineSuggestion?: boolean;
   selectionTools?: boolean;
+  initialContent?: string;
   placeholder?: string;
   autoFocus?: boolean;
   editorOnly?: boolean;
@@ -204,6 +207,7 @@ function getContentLength(html: string): number {
   {commandMenuOpen}
   {inlineSuggestion}
   {selectionTools}
+  {initialContent}
   {placeholder}
   {editorOnly}
   {allowImages}

@@ -356,6 +356,31 @@ describe('commenting identity', () => {
   );
 });
 
+describe('composer submit button state', () => {
+  it('promotes the submit button to ready state when content is entered and resets after submit', async () => {
+    const submitButton = () =>
+      document.querySelector<HTMLButtonElement>('.comment-next-submit-button');
+
+    expect(
+      submitButton()?.classList.contains('comment-next-submit-button-ready')
+    ).toBe(false);
+
+    editor().textContent = '写一条新评论';
+    editor().dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await tick();
+
+    expect(
+      submitButton()?.classList.contains('comment-next-submit-button-ready')
+    ).toBe(true);
+
+    await clickButton('发布评论');
+    await vi.waitFor(() => expect(editor().textContent).toBe(''));
+    expect(
+      submitButton()?.classList.contains('comment-next-submit-button-ready')
+    ).toBe(false);
+  });
+});
+
 function identityDialog() {
   return document.querySelector<HTMLDialogElement>(
     'dialog.comment-next-identity-dialog[open]'

@@ -1,6 +1,7 @@
 package com.xhhao.comment.widget;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.xhhao.comment.widget.captcha.CaptchaAudience;
 import com.xhhao.comment.widget.captcha.CaptchaType;
 import com.xhhao.comment.widget.ranking.CommentNextRankingConfig;
 import com.xhhao.comment.widget.security.CommentNextSecurityReviewAction;
@@ -26,6 +27,16 @@ public interface SettingConfigGetter {
      * Never {@link Mono#empty()}.
      */
     Mono<QqProfileConfig> getQqProfileConfig();
+
+    Mono<AvatarServiceConfig> getAvatarServiceConfig();
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    class AvatarServiceConfig {
+        private String service = "default";
+        private String urlTemplate = "";
+        private String audience = "anonymous";
+    }
 
     /**
      * Never {@link Mono#empty()}.
@@ -112,6 +123,14 @@ public interface SettingConfigGetter {
     class CaptchaConfig {
 
         private boolean anonymousCommentCaptcha;
+        private String audience = "ANONYMOUS";
+        private List<String> roles = List.of();
+
+        public CaptchaConfig setRoles(List<?> roles) {
+            this.roles = CaptchaAudience.roleNames(roles);
+            return this;
+        }
+        private boolean includeAnonymous;
 
         @Getter(onMethod_ = @NonNull)
         private CaptchaType type = CaptchaType.ALPHANUMERIC;
@@ -192,6 +211,7 @@ public interface SettingConfigGetter {
         public static final int DEFAULT_EXPIRES_IN_SECONDS = 600;
 
         private String secret;
+        private boolean automatic;
         private String algorithm = DEFAULT_ALGORITHM;
         private int cost = DEFAULT_COST;
         private int expiresInSeconds = DEFAULT_EXPIRES_IN_SECONDS;
@@ -314,6 +334,7 @@ public interface SettingConfigGetter {
         private int timeoutMillis = DEFAULT_TIMEOUT_MILLIS;
 
         private boolean onlineLookupEnabled;
+        private boolean offlineLookupEnabled = true;
 
         public static IpLocationConfig empty() {
             return new IpLocationConfig();

@@ -42,12 +42,12 @@ const {
   .comment-next-skeleton-editor {
     box-sizing: border-box;
     min-height: var(--comment-next-editor-min-height, var(--comment-next-composer-default-height));
-    padding: 1.125rem var(--comment-next-composer-gutter) 0.5rem;
+    padding: 1rem var(--comment-next-composer-gutter) 0.5rem;
   }
 
   .comment-next-skeleton-editor .comment-next-skeleton-shape {
-    width: min(45%, 8rem);
-    height: 0.75rem;
+    width: min(42%, 8.5rem);
+    height: 0.8125rem;
   }
 
   .comment-next-skeleton-actions {

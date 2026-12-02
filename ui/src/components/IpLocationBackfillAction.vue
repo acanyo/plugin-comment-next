@@ -113,7 +113,7 @@ async function syncStatus(start = false, checksAfterSave = 0) {
       <div class=":uno: min-w-0 flex-1 basis-64">
         <div class=":uno: text-sm text-gray-900 font-medium">历史评论属地</div>
         <p class=":uno: mt-1 text-xs text-gray-600 leading-5">
-          将缺失属地的评论和回复所记录的公网 IP 发给已配置的查询服务。关闭页面后任务会继续。
+          使用已配置的属地服务补齐历史记录。离线查询只读取本地数据库，在线查询会将公网 IP 发给所选接口。
         </p>
       </div>
       <VButton
@@ -139,7 +139,7 @@ async function syncStatus(start = false, checksAfterSave = 0) {
       暂时无法读取补查进度。
     </p>
     <p v-else-if="status && !status.lookupEnabled && !running" class=":uno: mt-2 text-xs text-gray-600">
-      请开启「显示评论 IP 属地」和「启用在线属地查询」，然后保存设置。
+      请开启「显示评论 IP 属地」，选择离线或在线查询后保存设置。
     </p>
     <div
       v-if="status && counts.length"

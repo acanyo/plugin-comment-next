@@ -3,10 +3,14 @@ import type { CommentNextSnippetAnchor } from '../types/snippet';
 import { sanitizeCommentHtml, sanitizeConsoleCommentHtml } from '../utils/html';
 import { resolveApiUrl } from './api';
 
+import type { DraftMedia } from './image-draft-store';
+
 export interface CommentDraft {
+  media?: DraftMedia;
   html: string;
   snippet?: CommentNextSnippetAnchor;
   privateComment: boolean;
+  allowNotification?: boolean;
 }
 
 const DRAFT_PREFIX = 'halo-comment-next:draft:v1:';
@@ -81,8 +85,27 @@ function normalizeDraft(
   if (typeof draft?.html !== 'string') return undefined;
   return {
     html: draft.html,
+    ...(draft.media &&
+    /^[a-f0-9]{64}$/.test(draft.media.token) &&
+    Array.isArray(draft.media.images)
+      ? {
+          media: {
+            token: draft.media.token,
+            images: draft.media.images.filter(
+              (image) =>
+                image &&
+                typeof image.id === 'string' &&
+                /^[a-f0-9-]{32,64}$/.test(image.id) &&
+                (image.url === undefined ||
+                  (typeof image.url === 'string' &&
+                    /^(https?:\/\/|\/(?!\/))/i.test(image.url)))
+            ),
+          },
+        }
+      : {}),
     snippet: readSnippet(draft.snippet),
     privateComment: draft.privateComment === true,
+    allowNotification: draft.allowNotification !== false,
   };
 }
 

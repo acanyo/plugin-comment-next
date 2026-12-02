@@ -39,6 +39,8 @@ public class CommentNextIpLocationService {
 
     private final SettingConfigGetter settingConfigGetter;
 
+    private final IpLocationResolver offlineResolver;
+
     private final Map<String, Mono<String>> inFlightRequests = new ConcurrentHashMap<>();
 
     private final Semaphore onlineRequests = new Semaphore(MAX_IN_FLIGHT_REQUESTS);
@@ -47,14 +49,27 @@ public class CommentNextIpLocationService {
      * 解析属地，永不返回错误。
      */
     public Mono<String> resolve(String ipAddress) {
+        return resolve(ipAddress, false);
+    }
+
+    Mono<String> resolveOffline(String ipAddress) {
+        return resolve(ipAddress, true);
+    }
+
+    private Mono<String> resolve(String ipAddress, boolean offlineOnly) {
         var address = publicIp(ipAddress);
         if (address.isEmpty()) {
             return Mono.just("");
         }
 
         return settingConfigGetter.getIpLocationConfig()
-            .filter(config -> config.isEnabled() && config.isOnlineLookupEnabled())
-            .flatMap(config -> resolveOnline(address, config))
+            .filter(SettingConfigGetter.IpLocationConfig::isEnabled)
+            .flatMap(config -> {
+                if (!offlineOnly && config.isOnlineLookupEnabled()) return resolveOnline(address, config);
+                if (!config.isOfflineLookupEnabled()) return Mono.empty();
+                return Mono.fromCallable(() -> offlineResolver.resolve(address))
+                    .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+            })
             .defaultIfEmpty("")
             .onErrorResume(error -> {
                 log.debug("Could not load or apply IP location settings: {}",

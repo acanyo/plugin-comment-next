@@ -92,11 +92,15 @@ spec:
           help: 开启后，点击评论或回复中的图片可全屏预览
           value: true
         - $formkit: switch
-          label: 支持私密评论
+          label: 允许评论者选择是否接收回复通知
+          name: allowNotificationConfigurable
+          value: false
+        - $formkit: switch
+          label: 支持私密评论和回复
           id: enablePrivateComment
           key: enablePrivateComment
           name: enablePrivateComment
-          help: 开启之后，评论者可选是否私密评论，私密评论仅评论者（已登录）和网站管理员（包含评论查看权限）可见，
+          help: 访客可提交仅管理员可见的私密评论；登录作者及私密回复的登录收件人可查看相应内容。
           value: false
         - $formkit: switch
           if: "$get(enablePrivateComment).value === true"
@@ -109,6 +113,26 @@ spec:
     - group: avatar
       label: 头像设置
       formSchema:
+        - $formkit: select
+          label: 头像服务
+          name: service
+          value: default
+          options:
+            - { label: 原有头像与 WeAvatar, value: default }
+            - { label: Gravatar 镜像, value: gravatar }
+            - { label: 自定义头像服务, value: custom }
+        - $formkit: text
+          label: 头像镜像或 URL 模板
+          name: urlTemplate
+          help: 使用 HTTPS。Gravatar 留空使用官方服务；自定义地址支持 {hash} 和 {seed}。
+        - $formkit: select
+          label: 第三方头像适用范围
+          name: audience
+          value: anonymous
+          options:
+            - { label: 匿名用户, value: anonymous }
+            - { label: 匿名和未设置头像的用户, value: missing }
+            - { label: 所有用户, value: all }
         - $formkit: array
           name: fallbackAvatars
           label: 默认头像池
@@ -133,7 +157,7 @@ spec:
           id: qqProfileEnabled
           key: qqProfileEnabled
           value: false
-          help: 匿名评论者填写纯数字 QQ 邮箱且昵称为空时，自动获取并回填昵称；头像继续使用 WeAvatar。
+          help: 匿名评论者填写纯数字 QQ 邮箱且昵称为空时，自动获取并回填昵称；头像按「头像设置」生成。
         - $formkit: text
           if: "$get(qqProfileEnabled).value === true"
           label: QQ 昵称接口 URL 模板
@@ -153,7 +177,12 @@ spec:
           id: ipLocationEnabled
           key: ipLocationEnabled
           value: true
-          help: 开启后，评论与回复可以显示已保存的省份或国家，例如「广东」「日本」。关闭时同时暂停在线查询。
+          help: 开启后，评论与回复可以显示已保存的省份或国家，例如「广东」「日本」。关闭后暂停属地查询。
+        - $formkit: switch
+          label: 启用离线属地查询
+          name: offlineLookupEnabled
+          value: true
+          help: 使用内置 IPv4 / IPv6 数据库，并自动补齐历史记录缺少的属地。在线查询可用于新评论或手动补查。
         - $formkit: switch
           label: 启用在线属地查询
           name: onlineLookupEnabled
@@ -257,10 +286,30 @@ spec:
               apiServer: "https://www.recaptcha.net"
           children:
             - $formkit: switch
-              label: 匿名评论需要验证码
+              label: 提交评论或回复需要验证码
               name: anonymousCommentCaptcha
               id: anonymousCommentCaptcha
               key: anonymousCommentCaptcha
+              value: false
+            - $formkit: select
+              label: 验证对象
+              name: audience
+              id: captchaAudience
+              value: ANONYMOUS
+              options:
+                - { label: 仅匿名用户, value: ANONYMOUS }
+                - { label: 全部用户, value: ALL }
+                - { label: 指定角色, value: ROLES }
+            - $formkit: roleSelect
+              if: "$get(captchaAudience).value === ROLES"
+              label: 需要验证的角色
+              name: roles
+              multiple: true
+              value: []
+            - $formkit: switch
+              if: "$get(captchaAudience).value === ROLES"
+              name: includeAnonymous
+              label: 同时验证匿名用户
               value: false
             - $formkit: select
               label: 验证码类型
@@ -356,6 +405,10 @@ spec:
                 cost: 5000
                 expiresInSeconds: 600
               children:
+                - $formkit: switch
+                  name: automatic
+                  label: 提交时自动开始 ALTCHA 验证
+                  value: false
                 - $formkit: select
                   name: algorithm
                   id: altchaAlgorithm
@@ -1501,6 +1554,10 @@ spec:
     - group: editor
       label: 编辑器
       formSchema:
+        - $formkit: switch
+          name: enableEmoji
+          label: 显示表情选择器
+          value: true
         - $formkit: text
           name: placeholder
           label: 自定义评论框占位符

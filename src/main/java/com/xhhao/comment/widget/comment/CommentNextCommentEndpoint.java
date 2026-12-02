@@ -49,6 +49,7 @@ public class CommentNextCommentEndpoint implements CustomEndpoint {
             .GET("comments", this::listComments)
             .GET("comments/featured", this::listFeaturedComments)
             .GET("comments/locate", this::locateComment)
+            .GET("comments/{name}/detail", this::detail)
             .GET("comments/{name}/replies", this::listReplies)
             .GET("target-reactions", this::reactionSummary)
             .POST("target-reactions", this::toggleReaction)
@@ -61,12 +62,12 @@ public class CommentNextCommentEndpoint implements CustomEndpoint {
 
     private Mono<ServerResponse> listComments(ServerRequest request) {
         return commentService.list(new CommentNextCommentQuery(request))
-            .flatMap(comments -> ServerResponse.ok().bodyValue(comments));
+            .flatMap(comments -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(comments));
     }
 
     private Mono<ServerResponse> listFeaturedComments(ServerRequest request) {
         return commentService.listFeatured(new CommentNextFeaturedCommentQuery(request))
-            .flatMap(comments -> ServerResponse.ok().bodyValue(comments));
+            .flatMap(comments -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(comments));
     }
 
     private Mono<ServerResponse> locateComment(ServerRequest request) {
@@ -76,9 +77,16 @@ public class CommentNextCommentEndpoint implements CustomEndpoint {
             .switchIfEmpty(ServerResponse.notFound().cacheControl(CacheControl.noStore()).build());
     }
 
+    private Mono<ServerResponse> detail(ServerRequest request) {
+        return commentService.detail(request.pathVariable("name"), request.queryParam("reply").orElse(""),
+                new CommentNextCommentQuery(request))
+            .flatMap(comment -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(comment))
+            .switchIfEmpty(ServerResponse.notFound().cacheControl(CacheControl.noStore()).build());
+    }
+
     private Mono<ServerResponse> listReplies(ServerRequest request) {
         return commentService.listReplies(new CommentNextReplyQuery(request))
-            .flatMap(replies -> ServerResponse.ok().bodyValue(replies));
+            .flatMap(replies -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(replies));
     }
 
     private Mono<ServerResponse> subjectReactionSummary(ServerRequest request) {

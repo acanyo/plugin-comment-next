@@ -1,3 +1,4 @@
+import type { CommentNextAvatarConfig } from '../services/config';
 import { hashAvatarIdentity } from './email-hash';
 
 const WEAVATAR_BASE_URL = 'https://weavatar.com';
@@ -10,10 +11,39 @@ export function getDefaultAnonymousAvatarUrl(): string {
 
 export async function getAnonymousAvatarUrl(
   email: string,
-  size = DEFAULT_SIZE
+  size = DEFAULT_SIZE,
+  config?: CommentNextAvatarConfig
 ): Promise<string> {
   const hash = await hashAvatarIdentity(email);
 
+  const template = config?.urlTemplate?.trim() || '';
+  if (
+    hash &&
+    (config?.service === 'gravatar' ||
+      (config?.service === 'custom' && template))
+  ) {
+    try {
+      const path =
+        config.service === 'gravatar'
+          ? (template || 'https://gravatar.com').replace(/\/+$/, '') +
+            '/avatar/' +
+            hash +
+            '?s=' +
+            size +
+            '&d=404'
+          : /\{(?:hash|seed)\}/.test(template)
+            ? template.replace(/\{(?:hash|seed)\}/g, hash)
+            : template +
+              (template.includes('?') ? '&' : '?') +
+              '_avatar=' +
+              hash;
+      const url = new URL(path);
+      if (url.protocol === 'https:' && !url.username && !url.password)
+        return url.href;
+    } catch {
+      /* Use the existing avatar fallback for invalid templates. */
+    }
+  }
   return buildWeAvatarUrl({ hash, size });
 }
 

@@ -16,8 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
 import org.springframework.lang.NonNull;
-import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
-import org.springframework.security.web.server.context.ServerSecurityContextRepository;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.stereotype.Component;
@@ -25,13 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
-import run.halo.app.infra.AnonymousUserConst;
-import run.halo.app.security.AdditionalWebFilter;
+import run.halo.app.security.AfterSecurityWebFilter;
 import com.xhhao.comment.widget.SettingConfigGetter;
 
 @Component
 @RequiredArgsConstructor
-public class CommentCaptchaFilter implements AdditionalWebFilter {
+public class CommentCaptchaFilter implements AfterSecurityWebFilter {
     static final String CAPTCHA_INVALID_TYPE = "https://www.halo.run/probs/captcha-invalid";
     static final String CAPTCHA_REQUIRED_TYPE = "https://www.halo.run/probs/captcha-required";
     private final static String CAPTCHA_CODE_HEADER = "X-Captcha-Code";
@@ -44,7 +42,6 @@ public class CommentCaptchaFilter implements AdditionalWebFilter {
     private final SettingConfigGetter settingConfigGetter;
     private final CaptchaManager captchaManager;
     private final CaptchaCookieResolverImpl captchaCookieResolver;
-    private final ServerSecurityContextRepository contextRepository;
 
     @Override
     @NonNull
@@ -53,14 +50,14 @@ public class CommentCaptchaFilter implements AdditionalWebFilter {
             .filter(ServerWebExchangeMatcher.MatchResult::isMatch)
             .flatMap(result -> settingConfigGetter.getSecurityConfig())
             .map(SettingConfigGetter.SecurityConfig::getCaptcha)
-            .filterWhen(captchaConfig -> isAnonymousCommenter(exchange))
-            .switchIfEmpty(chain.filter(exchange).then(Mono.empty()))
-            .flatMap(captchaConfig -> {
-                if (!captchaConfig.isAnonymousCommentCaptcha()) {
-                    return chain.filter(exchange);
-                }
-                return validateCaptcha(exchange, chain, captchaConfig);
-            });
+            .filterWhen(config -> ReactiveSecurityContextHolder.getContext()
+                .map(context -> CaptchaAudience.requires(config, context.getAuthentication()))
+                .defaultIfEmpty(CaptchaAudience.requires(config, null)))
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty())
+            .flatMap(config -> config.isPresent()
+                ? validateCaptcha(exchange, chain, config.get())
+                : chain.filter(exchange));
     }
 
     private Mono<Void> sendCaptchaRequiredResponse(ServerWebExchange exchange,
@@ -157,17 +154,6 @@ public class CommentCaptchaFilter implements AdditionalWebFilter {
     static ObjectMapper createObjectMapper() {
         return JsonUtils.createObjectMapper()
             .addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class);
-    }
-
-    Mono<Boolean> isAnonymousCommenter(ServerWebExchange exchange) {
-        return contextRepository.load(exchange)
-            .map(context -> AnonymousUserConst.isAnonymousUser(context.getAuthentication().getName()))
-            .defaultIfEmpty(true);
-    }
-
-    @Override
-    public int getOrder() {
-        return SecurityWebFiltersOrder.AUTHORIZATION.getOrder();
     }
 
     /**

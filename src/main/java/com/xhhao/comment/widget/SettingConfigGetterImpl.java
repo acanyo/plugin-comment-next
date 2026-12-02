@@ -23,6 +23,12 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
     }
 
     @Override
+    public Mono<AvatarServiceConfig> getAvatarServiceConfig() {
+        return settingFetcher.fetch("avatar", AvatarServiceConfig.class)
+            .defaultIfEmpty(new AvatarServiceConfig());
+    }
+
+    @Override
     public Mono<QqProfileConfig> getQqProfileConfig() {
         return settingFetcher.fetch(QqProfileConfig.GROUP, QqProfileConfig.class)
             .defaultIfEmpty(QqProfileConfig.empty())

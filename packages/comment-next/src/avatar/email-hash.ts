@@ -1,7 +1,9 @@
 export async function hashAvatarIdentity(value: string): Promise<string> {
-  const normalizedValue = value.trim().toLowerCase();
+  return hashText(value.trim().toLowerCase());
+}
 
-  if (!normalizedValue) {
+export async function hashText(value: string): Promise<string> {
+  if (!value) {
     return '';
   }
 
@@ -9,17 +11,17 @@ export async function hashAvatarIdentity(value: string): Promise<string> {
     try {
       const digest = await globalThis.crypto.subtle.digest(
         'SHA-256',
-        new TextEncoder().encode(normalizedValue)
+        new TextEncoder().encode(value)
       );
       return Array.from(new Uint8Array(digest))
         .map((byte) => byte.toString(16).padStart(2, '0'))
         .join('');
     } catch {
-      return createMd5Hash(normalizedValue);
+      return createMd5Hash(value);
     }
   }
 
-  return createMd5Hash(normalizedValue);
+  return createMd5Hash(value);
 }
 
 function createMd5Hash(value: string): string {

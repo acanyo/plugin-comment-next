@@ -14,6 +14,7 @@ import run.halo.app.core.extension.service.AttachmentService;
 @RequiredArgsConstructor
 public class HaloAttachmentImageUploadProvider implements ImageUploadProvider {
     private final AttachmentService attachmentService;
+    private final UploadLifecycleService lifecycle;
 
     @Override
     public ImageUploadProviderType type() {
@@ -30,15 +31,35 @@ public class HaloAttachmentImageUploadProvider implements ImageUploadProvider {
             ));
         }
 
+        if (request.credential() == null) return store(request, null);
+        var actor = request.actor();
+        return Mono.fromCallable(() -> lifecycle.begin(request.credential(), actor.username(),
+                UploadIdentity.creatorKey(actor.username(), actor.clientIp())))
+            .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+            .flatMap(record -> store(request, record.getMetadata().getName()));
+    }
+
+    private Mono<ImageUploadResult> store(ImageUploadRequest request, String uploadId) {
+        var haloConfig = request.config().getHaloAttachment();
         return attachmentService.upload(
                 request.actor().username(),
                 haloConfig.getPolicyName(),
                 normalizeGroupName(haloConfig),
                 request.file(),
-                null
+                attachment -> {
+                    if (uploadId != null) run.halo.app.extension.MetadataUtil.nullSafeLabels(attachment).put(CommentUpload.LABEL, uploadId);
+                }
             )
             .flatMap(this::ensurePermalink)
-            .map(attachment -> toResult(request, attachment));
+            .flatMap(attachment -> {
+                var result = toResult(request, attachment, uploadId);
+                if (uploadId == null) return Mono.just(result);
+                return Mono.fromCallable(() -> {
+                    lifecycle.attached(uploadId, attachment);
+                    lifecycle.uploaded(uploadId, attachment, result.url());
+                    return result;
+                }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+            });
     }
 
     private String normalizeGroupName(SettingConfigGetter.HaloAttachmentUploadConfig haloConfig) {
@@ -63,7 +84,7 @@ public class HaloAttachmentImageUploadProvider implements ImageUploadProvider {
             .thenReturn(attachment);
     }
 
-    private ImageUploadResult toResult(ImageUploadRequest request, Attachment attachment) {
+    private ImageUploadResult toResult(ImageUploadRequest request, Attachment attachment, String uploadId) {
         var status = attachment.getStatus();
         var spec = attachment.getSpec();
         var url = status == null ? "" : status.getPermalink();
@@ -82,7 +103,7 @@ public class HaloAttachmentImageUploadProvider implements ImageUploadProvider {
                 : spec.getDisplayName(),
             spec == null ? request.file().headers().getContentLength() : spec.getSize(),
             spec == null ? contentType(request) : spec.getMediaType(),
-            attachment.getMetadata() == null ? null : attachment.getMetadata().getName()
+            attachment.getMetadata() == null ? null : attachment.getMetadata().getName(), uploadId
         );
     }
 

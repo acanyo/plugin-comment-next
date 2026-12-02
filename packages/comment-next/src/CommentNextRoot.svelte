@@ -21,6 +21,10 @@ import {
   shouldLoadInteractionPlusRuntime,
 } from './services/interaction-plus';
 import {
+  provideCommentManager,
+  provideWidgetSettings,
+} from './services/widget-context';
+import {
   type CommentNextStyle,
   resolveCommentStyle,
 } from './theme/comment-style';
@@ -56,6 +60,7 @@ let {
   commandMenuOpen = false,
   inlineSuggestion = false,
   selectionTools = false,
+  initialContent = '',
   placeholder = '写下你的评论...',
   editorOnly = false,
   allowImages = true,
@@ -86,6 +91,7 @@ let {
   commandMenuOpen?: boolean;
   inlineSuggestion?: boolean;
   selectionTools?: boolean;
+  initialContent?: string;
   placeholder?: string;
   editorOnly?: boolean;
   allowImages?: boolean;
@@ -109,6 +115,33 @@ type CommentNextComposerRef = {
 };
 
 let pluginConfig = $state<CommentNextPluginConfig | undefined>();
+provideWidgetSettings(() => pluginConfig);
+let canManage = $state(false);
+provideCommentManager(() => canManage);
+$effect(() => {
+  canManage = false;
+  if (demoData || editorOnly || !showComments) return;
+  const controller = new AbortController();
+  fetch(
+    baseUrl.replace(/\/$/, '') +
+      '/apis/api.console.halo.run/v1alpha1/users/-/permissions',
+    {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: controller.signal,
+    }
+  )
+    .then(async (response) => {
+      if (!response.ok) return;
+      const { uiPermissions } = await response.json();
+      if (!controller.signal.aborted && Array.isArray(uiPermissions))
+        canManage =
+          uiPermissions.includes('*') ||
+          uiPermissions.includes('system:comments:manage');
+    })
+    .catch(() => {});
+  return () => controller.abort();
+});
 let globalInfo = $state<CommentNextGlobalInfo | undefined>();
 let rawEmotePacks = $state<CommentNextRawEmotePacks>({});
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
@@ -200,13 +233,14 @@ $effect(() => {
   const element = rootElement;
   if (!element || !showComments || demoData || commentsActivated) return;
 
+  const hasCommentLink = () =>
+    parseCommentAnchor(location.hash) ||
+    location.hash === '#halo-comment' ||
+    new URL(location.href).searchParams.has('comment-page');
   const openLinkedComment = () => {
-    if (parseCommentAnchor(window.location.hash)) commentsActivated = true;
+    if (hasCommentLink()) commentsActivated = true;
   };
-  if (
-    typeof IntersectionObserver === 'undefined' ||
-    parseCommentAnchor(window.location.hash)
-  ) {
+  if (typeof IntersectionObserver === 'undefined' || hasCommentLink()) {
     commentsActivated = true;
     return;
   }
@@ -425,6 +459,7 @@ export function cancelReply(): boolean {
 {#if editorOnly}
   <CommentNextBaseComposer
     bind:this={editorComposerRef}
+    {initialContent}
     {baseUrl}
     {loggedIn}
     {allowImages}
@@ -508,6 +543,7 @@ export function cancelReply(): boolean {
     {/if}
 
     {#if renderComments}
+      {#key JSON.stringify([baseUrl, group, kind, name, version])}
       <CommentNextCommentList
         {baseUrl}
         {group}
@@ -534,6 +570,7 @@ export function cancelReply(): boolean {
         {avatarConfig}
         emotePacks={resolvedEmotePacks}
       />
+      {/key}
     {/if}
   </div>
 {/if}

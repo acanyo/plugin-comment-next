@@ -91,32 +91,35 @@ const modeLabels: Record<string, string> = {
 
 <style>
   .comment-next-ai-suggestion {
-    --comment-next-ai-flow-border: linear-gradient(110deg,#60a5fa 0%,#8b5cf6 28%,#d946ef 52%,#93c5fd 76%,#60a5fa 100%);
-    --comment-next-ai-flow-surface: linear-gradient(120deg,rgb(96_165_250_/_0.12),rgb(139_92_246_/_0.08),rgb(217_70_239_/_0.12),rgb(255_255_255_/_0) 72%);
-    --at-apply: relative mt-3 box-border max-w-150 overflow-hidden rounded-[0.75rem] border border-solid border-transparent px-3 py-2.5 text-[var(--comment-next-text-color,#172033)] shadow-[0_12px_30px_rgb(59_130_246_/_0.12),0_1px_0_rgb(255_255_255_/_0.82)_inset];
+    --comment-next-ai-flow-border: linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 55%, transparent) 0%,
+      color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 18%, var(--comment-next-border-subtle-color, #dfe5ec)) 50%,
+      color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 55%, transparent) 100%
+    );
+    --at-apply: relative mt-2.5 box-border max-w-150 overflow-hidden rounded-[0.75rem] border border-solid px-3.5 py-3 text-[var(--comment-next-text-color,#172033)];
     isolation: isolate;
-    background:
-      linear-gradient(var(--comment-next-menu-bg-color,#ffffff),var(--comment-next-menu-bg-color,#ffffff)) padding-box,
-      var(--comment-next-ai-flow-border) border-box;
-    background-size: 100% 100%, 260% 260%;
-    background-position: 0 0, 0% 50%;
-    animation:
-      comment-next-suggestion-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      comment-next-ai-flow-border 5.6s linear infinite;
+    border-color: color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 24%, var(--comment-next-border-subtle-color, #dfe5ec));
+    background: color-mix(in srgb, var(--comment-next-ai-bg-color, #eff6ff) 32%, var(--comment-next-menu-bg-color, #ffffff));
+    box-shadow: 0 4px 16px -4px rgb(15 23 42 / 0.08);
+    animation: comment-next-suggestion-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .comment-next-ai-suggestion::before {
-    --at-apply: absolute inset-0 pointer-events-none;
-    content: "";
-    z-index: -1;
-    background: var(--comment-next-ai-flow-surface);
-    background-size: 230% 230%;
-    background-position: 0% 50%;
-    animation: comment-next-ai-flow-surface 6.8s ease-in-out infinite;
+    content: none;
   }
 
   .comment-next-ai-suggestion-loading {
-    --at-apply: shadow-[0_14px_36px_rgb(99_102_241_/_0.18),0_1px_0_rgb(255_255_255_/_0.86)_inset];
+    border-color: transparent;
+    background:
+      linear-gradient(var(--comment-next-menu-bg-color, #ffffff), var(--comment-next-menu-bg-color, #ffffff)) padding-box,
+      var(--comment-next-ai-flow-border) border-box;
+    background-size: 100% 100%, 240% 240%;
+    background-position: 0 0, 0% 50%;
+    box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 18%, transparent);
+    animation:
+      comment-next-suggestion-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      comment-next-ai-flow-border 3.6s linear infinite;
   }
 
   .comment-next-ai-suggestion-head,

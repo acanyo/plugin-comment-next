@@ -1,14 +1,11 @@
-import {
-  hasChineseText,
-  readProblemDetail,
-  resolveApiUrl,
-} from './api';
 import { toUploadableImageFile } from '../utils/image-files';
+import { hasChineseText, readProblemDetail, resolveApiUrl } from './api';
 
 const IMAGE_UPLOAD_ENDPOINT =
   '/apis/api.commentnext.xhhao.com/v1alpha1/uploads/-/images';
 
 interface UploadCommentImageOptions {
+  token?: string;
   baseUrl?: string;
   file: File;
 }
@@ -20,6 +17,7 @@ export interface CommentNextImageUploadResult {
   size?: number;
   contentType?: string;
   attachmentName?: string;
+  uploadId?: string;
 }
 
 export class CommentNextUploadError extends Error {
@@ -47,6 +45,7 @@ export class CommentNextUploadError extends Error {
 export async function uploadCommentImage({
   baseUrl = '',
   file,
+  token,
 }: UploadCommentImageOptions): Promise<CommentNextImageUploadResult> {
   const uploadFile = toUploadableImageFile(file);
   const formData = new FormData();
@@ -57,6 +56,7 @@ export async function uploadCommentImage({
     credentials: 'include',
     headers: {
       Accept: 'application/json',
+      ...(token ? { 'X-Comment-Next-Upload-Token': token } : {}),
     },
     body: formData,
   });

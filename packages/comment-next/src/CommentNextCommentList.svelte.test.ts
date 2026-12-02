@@ -72,6 +72,38 @@ function page(
 }
 
 describe('comment links', () => {
+  it('opens a Halo reply link directly and returns to the page in the URL', async () => {
+    locate.mockResolvedValueOnce(
+      Response.json({
+        metadata: { name: 'root' },
+        spec: { content: '主评论' },
+        replies: {
+          items: [
+            { metadata: { name: 'child' }, spec: { content: '目标回复' } },
+          ],
+        },
+      })
+    );
+    render('?comment-page=3#halo-comment=root&reply=child');
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('目标回复')
+    );
+    const [url] = locate.mock.calls[0]!;
+    expect(new URL(url).pathname).toMatch(/comments\/root\/detail$/);
+    expect(new URL(url).searchParams.get('reply')).toBe('child');
+    vi.mocked(fetchCommentPage).mockResolvedValueOnce(
+      page(3, [item('第三页')])
+    );
+    Array.from(document.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('返回评论列表'))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('第三页')
+    );
+    expect(location.search).toBe('?comment-page=3');
+    expect(location.hash).toBe('');
+  });
+
   it('opens a later page with a pinned comment in its regular list position', async () => {
     locate.mockResolvedValueOnce(
       Response.json({ commentName: 'old-comment', page: 3, replyPage: null })

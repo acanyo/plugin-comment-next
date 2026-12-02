@@ -308,7 +308,9 @@ function reactionLabel(item: CommentNextReactionItem) {
   }
 
   .comment-next-target-reaction-popover {
-    --at-apply: absolute left-0 top-[calc(100%+0.4rem)] z-20 inline-flex max-w-[min(17.5rem,calc(100vw-2.5rem))] flex-wrap items-center gap-1.5 rounded-[1.25rem] border border-solid [border-color:var(--comment-next-border-subtle-color,#dfe5ec)] bg-[var(--comment-next-toolbar-bg-color,#ffffff)] px-2 py-1.5 shadow-[0_10px_26px_rgb(15_23_42_/_0.13)];
+    --at-apply: absolute left-0 top-[calc(100%+0.4rem)] z-20 inline-flex box-border flex-wrap items-center gap-1.5 rounded-[1.25rem] border border-solid [border-color:var(--comment-next-border-subtle-color,#dfe5ec)] bg-[var(--comment-next-toolbar-bg-color,#ffffff)] px-2 py-1.5 shadow-[0_10px_26px_rgb(15_23_42_/_0.13)];
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 2.5rem));
   }
 
   .comment-next-target-reaction-popover button {

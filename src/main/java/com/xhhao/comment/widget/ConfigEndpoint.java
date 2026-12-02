@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.xhhao.comment.utils.JsonUtils;
 import com.xhhao.comment.widget.ai.CommentNextAiAssistantProfileResolver;
 import com.xhhao.comment.widget.ai.HaloAiFoundationAvailability;
+import com.xhhao.comment.widget.captcha.CaptchaAudience;
 import com.xhhao.comment.widget.interactionplus.InteractionPlusAvailability;
 import com.xhhao.comment.widget.security.email.CommentNextEmailRestrictionConfig;
 import com.xhhao.comment.widget.style.CommentNextStyleStore;
@@ -141,13 +142,27 @@ public class ConfigEndpoint implements CustomEndpoint {
             .map(this::toConfigNode)
             .defaultIfEmpty(objectMapper.createObjectNode())
             .map(this::flattenAiGroupedFields)
+            .flatMap(config -> applyCaptchaAudience(config, request))
             .map(this::removeSensitiveFields)
             .map(this::applyAiDefaults)
             .flatMap(this::appendAiAssistantProfile)
             .flatMap(this::appendAiFoundationAvailability)
             .flatMap(this::appendInteractionPlusAvailability)
             .flatMap(this::appendPublishedStyle)
-            .flatMap(rootNode -> ServerResponse.ok().bodyValue(rootNode));
+            .flatMap(rootNode -> ServerResponse.ok().cacheControl(org.springframework.http.CacheControl.noStore()).bodyValue(rootNode));
+    }
+
+    private Mono<ObjectNode> applyCaptchaAudience(ObjectNode root, ServerRequest request) {
+        if (!(root.path("security").path("captcha") instanceof ObjectNode captcha)) return Mono.just(root);
+        var audience = objectMapper.convertValue(captcha, CaptchaAudience.class);
+        return request.principal().ofType(org.springframework.security.core.Authentication.class)
+            .map(audience::requires)
+            .defaultIfEmpty(audience.requires(null))
+            .map(required -> {
+                captcha.put("required", required);
+                captcha.remove("roles");
+                return root;
+            });
     }
 
     private Mono<ObjectNode> appendPublishedStyle(ObjectNode config) {
@@ -197,7 +212,7 @@ public class ConfigEndpoint implements CustomEndpoint {
 
         var avatarValue = rootNode.get(AVATAR_GROUP);
         if (avatarValue instanceof ObjectNode avatarNode) {
-            avatarNode.retain("fallbackAvatars");
+            avatarNode.retain("fallbackAvatars", "service", "urlTemplate", "audience");
         } else {
             rootNode.remove(AVATAR_GROUP);
         }

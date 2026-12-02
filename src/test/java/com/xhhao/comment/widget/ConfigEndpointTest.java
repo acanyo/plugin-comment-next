@@ -41,7 +41,7 @@ class ConfigEndpointTest {
             "qqProfile", "{\"apiUrlTemplate\":\"private-value\"}",
             "security", """
                 {"captcha":{"anonymousCommentCaptcha":true,"type":"RECAPTCHA",
-                 "turnstile":{"siteKey":"ts-site-key","secretKey":"ts-secret"},
+                 "turnstile":{"siteKey":"ts-site-key","secretKey":"ts-secret","apiServer":"legacy"},
                  "recaptcha":{"siteKey":"rc-site-key","secretKey":"rc-secret",
                    "version":"V3","scoreThreshold":0.6,"action":"comment",
                    "apiServer":"https://www.google.com"}}}
@@ -82,6 +82,7 @@ class ConfigEndpointTest {
             .jsonPath("$.avatar.apiKey").doesNotExist()
             .jsonPath("$.avatar.provider").doesNotExist()
             .jsonPath("$.qqProfile").doesNotExist()
+            .jsonPath("$.security.captcha.required").isEqualTo(true)
             .jsonPath("$.security.captcha.type").isEqualTo("RECAPTCHA")
             .jsonPath("$.security.captcha.turnstile.siteKey").isEqualTo("ts-site-key")
             .jsonPath("$.security.captcha.turnstile.secretKey").doesNotExist()

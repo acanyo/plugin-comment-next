@@ -11,6 +11,9 @@ metadata:
     rbac.authorization.halo.run/display-name: "评论组件 Next 公开接口"
 rules:
   - apiGroups: [ "api.commentnext.xhhao.com" ]
+    resources: [ "submissions" ]
+    verbs: [ "get", "create", "delete" ]
+  - apiGroups: [ "api.commentnext.xhhao.com" ]
     resources: [ "captcha/generate", "captcha/altcha-challenge", "captcha/challenge" ]
     verbs: [ "get" ]
   - apiGroups: [ "api.commentnext.xhhao.com" ]
@@ -32,7 +35,7 @@ rules:
       - "/apis/api.lottie.halo.run/v1alpha1/animations/*"
     verbs: [ "get" ]
   - apiGroups: [ "api.commentnext.xhhao.com" ]
-    resources: [ "comments", "comments/replies", "comments/featured", "comments/locate", "comments/ranking", "comments/snippets" ]
+    resources: [ "comments", "comments/replies", "comments/detail", "comments/featured", "comments/locate", "comments/ranking", "comments/snippets" ]
     verbs: [ "get", "list" ]
   - apiGroups: [ "api.commentnext.xhhao.com" ]
     resources: [ "uploads/images" ]

@@ -3,11 +3,18 @@ export type CommentAnchorKind = 'comment' | 'reply';
 export interface CommentAnchorTarget {
   kind: CommentAnchorKind;
   id: string;
+  parent?: string;
 }
 
 export function parseCommentAnchor(
   hash: string
 ): CommentAnchorTarget | undefined {
+  const params = new URLSearchParams(hash.slice(1));
+  const parent = params.get('halo-comment');
+  if (parent) {
+    const reply = params.get('reply');
+    return { kind: reply ? 'reply' : 'comment', id: reply || parent, parent };
+  }
   if (!hash.startsWith('#comment-next-')) return undefined;
   try {
     const fragment = decodeURIComponent(hash.slice(1));
@@ -24,6 +31,12 @@ export function getCommentAnchorId(
   id: string
 ): string {
   return `comment-next-${kind}-${id}`;
+}
+
+export function nativeCommentLink(parent: string, reply?: string): string {
+  const params = new URLSearchParams({ 'halo-comment': parent });
+  if (reply) params.set('reply', reply);
+  return '#' + params.toString();
 }
 
 export function getCommentAnchorHref(

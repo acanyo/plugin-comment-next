@@ -8,6 +8,7 @@ import CommentNextIcon from './CommentNextIcon.svelte';
 import CommentNextMentionOption from './CommentNextMentionOption.svelte';
 import CommentNextTooltip from './CommentNextTooltip.svelte';
 import type { CommentNextAiMode } from './services/ai';
+import { useWidgetSettings } from './services/widget-context';
 import type { CommentNextEmoteItem, CommentNextEmotePack } from './types/emote';
 import { COMMENT_NEXT_MODAL_OPEN_EVENT } from './utils/overlays';
 import { anchoredPanelStyle, openTopLayer } from './utils/top-layer';
@@ -25,8 +26,12 @@ const {
   allowAnonymous = true,
   enablePrivate = true,
   privateComment = false,
+  notificationConfigurable = false,
+  allowNotification = true,
+  onNotificationChange = () => {},
   submitting = false,
   submitDisabled = false,
+  submitReady = false,
   submitLabel = '发布评论',
   loginLabel = '登录后评论',
   aiLabel = 'AI 评论',
@@ -64,8 +69,12 @@ const {
   allowAnonymous?: boolean;
   enablePrivate?: boolean;
   privateComment?: boolean;
+  notificationConfigurable?: boolean;
+  allowNotification?: boolean;
+  onNotificationChange?: (value: boolean) => void;
   submitting?: boolean;
   submitDisabled?: boolean;
+  submitReady?: boolean;
   submitLabel?: string;
   loginLabel?: string;
   aiLabel?: string;
@@ -99,6 +108,7 @@ const {
   onPrivateChange?: (checked: boolean) => void;
 } = $props();
 
+const settings = useWidgetSettings();
 const insertTools = [
   { key: 'smile', icon: 'smile', title: '表情' },
   { key: 'image', icon: 'image', title: '图片' },
@@ -125,7 +135,11 @@ const hasEmotePacks = $derived(emotePacks.some((pack) => pack.items.length));
 const visibleInsertTools = $derived(
   insertTools.filter((tool) => {
     if (tool.key === 'smile') {
-      return showInsertTools && hasEmotePacks;
+      return (
+        settings()?.editor?.enableEmoji !== false &&
+        showInsertTools &&
+        hasEmotePacks
+      );
     }
 
     if (tool.key === 'at') {
@@ -548,8 +562,30 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 
     {#if showSubmitArea}
       <div class="comment-next-submit-area">
-        {#if enablePrivate && loggedIn}
-          <CommentNextTooltip text="仅自己和管理员可见" align="end">
+        {#if notificationConfigurable}
+          <CommentNextTooltip
+            text={allowNotification ? '有新回复时发送通知（点击关闭）' : '已关闭回复通知（点击开启）'}
+            align="end"
+          >
+            <label class="comment-next-notification-option">
+              <input
+                class="comment-next-notification-input"
+                type="checkbox"
+                name="allowNotification"
+                aria-label="接收回复通知"
+                checked={allowNotification}
+                disabled={submitting}
+                onchange={(event) => onNotificationChange(event.currentTarget.checked)}
+              />
+              <span class="comment-next-notification-chip">
+                <CommentNextIcon name={allowNotification ? 'bell' : 'bellOff'} size={15} />
+                <span class="comment-next-notification-label">通知</span>
+              </span>
+            </label>
+          </CommentNextTooltip>
+        {/if}
+        {#if enablePrivate && (loggedIn || allowAnonymous)}
+          <CommentNextTooltip text={variant === 'reply' ? '私密回复对管理员和已登录的当事人可见' : loggedIn ? '仅自己和管理员可见' : '仅管理员可见'} align="end">
             <label class="comment-next-private-option">
               <input
                 class="comment-next-private-input"
@@ -561,7 +597,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
                 onchange={(event) => onPrivateChange(event.currentTarget.checked)}
               />
               <span class="comment-next-private-chip">
-                <CommentNextIcon name={privateComment ? 'check' : 'lock'} size={15} />
+                <CommentNextIcon name={privateComment ? 'lock' : 'unlock'} size={15} />
                 <span class="comment-next-private-label">私密</span>
               </span>
             </label>
@@ -570,7 +606,9 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 
         <button
           class="comment-next-submit-button"
+          class:comment-next-submit-button-ready={submitReady || (!loggedIn && !allowAnonymous)}
           type={!loggedIn && !allowAnonymous ? 'button' : 'submit'}
+          title={!loggedIn && !allowAnonymous ? loginLabel : `${submitLabel} (Ctrl/⌘ + Enter)`}
           disabled={submitting || submitDisabled}
           aria-busy={submitting || submitDisabled || undefined}
           onclick={!loggedIn && !allowAnonymous ? onLogin : undefined}
@@ -618,12 +656,25 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 
   .comment-next-footer-left,
   .comment-next-footer-tools {
-    gap: 0.25rem 0.1875rem;
+    gap: 0.25rem 0.25rem;
+  }
+
+  .comment-next-footer-identity {
+    position: relative;
+  }
+
+  .comment-next-footer-identity:has(+ .comment-next-footer-tools)::after {
+    content: '';
+    display: block;
+    width: 1px;
+    height: 1rem;
+    margin-inline: 0.25rem 0.125rem;
+    background: var(--comment-next-composer-rule);
   }
 
   .comment-next-submit-area {
     justify-content: flex-end;
-    gap: 0.3125rem;
+    gap: 0.375rem;
     margin-inline-start: auto;
   }
 
@@ -641,6 +692,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 
   .comment-next-tool-button,
   .comment-next-quick-button,
+  .comment-next-notification-chip,
   .comment-next-private-chip,
   .comment-next-submit-button {
     display: inline-flex;
@@ -649,17 +701,18 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
     box-sizing: border-box;
     min-height: var(--comment-next-composer-control-height);
     gap: 0.375rem;
-    padding: 0 0.5rem;
+    padding: 0 0.5625rem;
     border: 1px solid transparent;
     border-radius: var(--comment-next-composer-control-radius);
     background: transparent;
     color: var(--comment-next-muted-color, #667085);
     font: inherit;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 560;
     line-height: 1.2;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    user-select: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, opacity 140ms ease, transform 120ms ease;
   }
 
   .comment-next-tool-button {
@@ -667,16 +720,41 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
     padding-inline: 0;
   }
 
+  .comment-next-tool-button:active:not(:disabled),
+  .comment-next-quick-button:active:not(:disabled),
+  .comment-next-notification-input:not(:disabled) + .comment-next-notification-chip:active,
+  .comment-next-private-input:not(:disabled) + .comment-next-private-chip:active,
+  .comment-next-submit-button:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
   .comment-next-tool-button:where(:hover:not(:disabled)),
-  .comment-next-quick-button:where(:hover:not(:disabled)),
+  .comment-next-notification-input:where(:not(:disabled)) + .comment-next-notification-chip:where(:hover),
   .comment-next-private-input:where(:not(:disabled)) + .comment-next-private-chip:where(:hover) {
     background: var(--comment-next-control-hover-bg-color, #eef2f4);
     color: var(--comment-next-text-color, #172033);
+    opacity: 1;
   }
 
   .comment-next-quick-button {
     min-width: 0;
     max-width: 10rem;
+    color: var(--comment-next-muted-color, #667085);
+  }
+
+  .comment-next-quick-button :global(.comment-next-icon) {
+    color: var(--comment-next-composer-accent);
+    opacity: 0.85;
+    transition: opacity 140ms ease;
+  }
+
+  .comment-next-quick-button:where(:hover:not(:disabled)) {
+    background: var(--comment-next-control-hover-bg-color, #eef2f4);
+    color: var(--comment-next-text-color, #172033);
+  }
+
+  .comment-next-quick-button:where(:hover:not(:disabled)) :global(.comment-next-icon) {
+    opacity: 1;
   }
 
   .comment-next-quick-button span {
@@ -686,20 +764,38 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   }
 
   .comment-next-quick-button-active,
-  .comment-next-tool-button-active,
-  .comment-next-private-input:checked + .comment-next-private-chip {
-    background: var(--comment-next-composer-tint);
+  .comment-next-tool-button-active {
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 18%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-tint) 68%, transparent);
     color: var(--comment-next-composer-action-ink);
   }
 
+  .comment-next-notification-input:not(:checked) + .comment-next-notification-chip,
+  .comment-next-private-input:not(:checked) + .comment-next-private-chip {
+    opacity: 0.72;
+  }
+
+  .comment-next-notification-input:checked + .comment-next-notification-chip,
+  .comment-next-private-input:checked + .comment-next-private-chip {
+    color: var(--comment-next-text-color, #172033);
+  }
+
+  .comment-next-notification-input:checked + .comment-next-notification-chip :global(.comment-next-icon),
+  .comment-next-private-input:checked + .comment-next-private-chip :global(.comment-next-icon) {
+    color: var(--comment-next-composer-accent);
+  }
+
+  .comment-next-notification-input,
   .comment-next-private-input {
     --at-apply: sr-only;
   }
 
+  .comment-next-notification-option,
   .comment-next-private-option {
     display: inline-flex;
   }
 
+  .comment-next-notification-chip,
   .comment-next-private-chip {
     white-space: nowrap;
   }
@@ -708,10 +804,11 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
     flex: none;
     gap: 0.4375rem;
     max-width: 100%;
-    padding-inline: 0.6875rem;
-    background: var(--comment-next-composer-tint);
-    color: var(--comment-next-composer-action-ink);
-    font-weight: 650;
+    padding-inline: 0.875rem;
+    border-color: color-mix(in srgb, var(--comment-next-composer-rule) 95%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-background) 85%, var(--comment-next-composer-tint));
+    color: var(--comment-next-muted-color, #667085);
+    font-weight: 600;
   }
 
   .comment-next-submit-icon {
@@ -720,7 +817,25 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   }
 
   .comment-next-submit-button:hover:not(:disabled) {
-    background: var(--comment-next-composer-action-hover);
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 22%, transparent);
+    background: var(--comment-next-composer-tint);
+    color: var(--comment-next-composer-action-ink);
+  }
+
+  .comment-next-submit-button.comment-next-submit-button-ready {
+    border-color: transparent;
+    background: var(--comment-next-primary-color, var(--comment-next-composer-accent, #2563eb));
+    color: var(--comment-next-composer-submit-text, #ffffff);
+    box-shadow:
+      0 1px 2px color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 28%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.16);
+  }
+
+  .comment-next-submit-button.comment-next-submit-button-ready:hover:not(:disabled) {
+    background: var(--comment-next-primary-hover-color, color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 88%, #000));
+    box-shadow:
+      0 4px 12px -2px color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 36%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.18);
   }
 
   .comment-next-submit-button:active:not(:disabled) {
@@ -731,6 +846,17 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   @supports (color: light-dark(white, black)) {
     .comment-next-submit-button {
       background: light-dark(
+        var(--comment-next-style-light-accent, color-mix(in srgb, var(--comment-next-composer-background) 85%, var(--comment-next-composer-tint))),
+        var(--comment-next-style-dark-accent, color-mix(in srgb, var(--comment-next-composer-background) 85%, var(--comment-next-composer-tint)))
+      );
+      color: light-dark(
+        var(--comment-next-style-light-ink, var(--comment-next-muted-color, #667085)),
+        var(--comment-next-style-dark-ink, var(--comment-next-muted-color, #94a3b8))
+      );
+    }
+
+    .comment-next-submit-button:hover:not(:disabled) {
+      background: light-dark(
         var(--comment-next-style-light-accent, var(--comment-next-composer-tint)),
         var(--comment-next-style-dark-accent, var(--comment-next-composer-tint))
       );
@@ -740,10 +866,21 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
       );
     }
 
-    .comment-next-submit-button:hover:not(:disabled) {
+    .comment-next-submit-button.comment-next-submit-button-ready {
       background: light-dark(
-        var(--comment-next-style-light-accent, var(--comment-next-composer-action-hover)),
-        var(--comment-next-style-dark-accent, var(--comment-next-composer-action-hover))
+        var(--comment-next-style-light-accent, var(--comment-next-primary-color, var(--comment-next-composer-accent, #2563eb))),
+        var(--comment-next-style-dark-accent, var(--comment-next-primary-color, var(--comment-next-composer-accent, #2563eb)))
+      );
+      color: light-dark(
+        var(--comment-next-style-light-ink, var(--comment-next-composer-submit-text, #ffffff)),
+        var(--comment-next-style-dark-ink, var(--comment-next-composer-submit-text, #ffffff))
+      );
+    }
+
+    .comment-next-submit-button.comment-next-submit-button-ready:hover:not(:disabled) {
+      background: light-dark(
+        var(--comment-next-style-light-accent, var(--comment-next-primary-hover-color, #1d4ed8)),
+        var(--comment-next-style-dark-accent, var(--comment-next-primary-hover-color, #60a5fa))
       );
     }
 
@@ -762,6 +899,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-submit-button:focus-visible,
   .comment-next-quick-button:focus-visible,
   .comment-next-tool-button:focus-visible,
+  .comment-next-notification-input:focus-visible + .comment-next-notification-chip,
   .comment-next-private-input:focus-visible + .comment-next-private-chip {
     outline: 2px solid var(--comment-next-composer-accent);
     outline-offset: 2px;
@@ -770,6 +908,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-submit-button:disabled,
   .comment-next-quick-button:disabled,
   .comment-next-tool-button:disabled,
+  .comment-next-notification-input:disabled + .comment-next-notification-chip,
   .comment-next-private-input:disabled + .comment-next-private-chip {
     cursor: not-allowed;
     opacity: 0.55;
@@ -810,11 +949,13 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
       padding-inline: 0.625rem;
     }
 
+    .comment-next-notification-chip,
     .comment-next-private-chip {
       min-width: var(--comment-next-composer-tool-width);
       padding-inline: 0;
     }
 
+    .comment-next-notification-label,
     .comment-next-private-label,
     .comment-next-submit-icon {
       display: none;
@@ -824,6 +965,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   @media (prefers-reduced-motion: reduce) {
     .comment-next-tool-button,
     .comment-next-quick-button,
+    .comment-next-notification-chip,
     .comment-next-private-chip,
     .comment-next-submit-button {
       transition: none;

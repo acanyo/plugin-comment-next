@@ -72,26 +72,33 @@
   flex-wrap: wrap;
   flex: none;
   margin: 0.75rem 1rem 0;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--comment-next-border-subtle-color, #e9edf2);
+  padding: 0.25rem;
+  border-radius: 0.625rem;
+  background: var(--comment-next-field-bg-color, #f4f6f9);
 }
 .comment-next-ai-modes button {
   border: 0;
   border-radius: 0.4375rem;
-  padding: 0.3125rem 0.5rem;
+  padding: 0.3125rem 0.625rem;
   background: transparent;
   color: var(--comment-next-muted-color, #76808f);
   font-size: 0.8125rem;
-  line-height: 1.5;
+  font-weight: 560;
+  line-height: 1.45;
   cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
 }
 .comment-next-ai-modes button:hover {
-  background: var(--comment-next-control-hover-bg-color, #f1f4f8);
+  color: var(--comment-next-text-color, #172033);
 }
 .comment-next-ai-modes button.comment-next-ai-mode-selected {
-  background: var(--comment-next-ai-bg-color, #eff6ff);
+  background: var(--comment-next-modal-bg-color, #fff);
   color: var(--comment-next-ai-color, #3b82f6);
-  font-weight: 650;
+  font-weight: 660;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
 }
 .comment-next-ai-tags {
   display: flex;
@@ -160,12 +167,33 @@
 .comment-next-ai-cancel {
   background: var(--comment-next-modal-bg-color, #fff);
   color: var(--comment-next-text-color, #374151);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.comment-next-ai-cancel:hover:not(:disabled) {
+  background: var(--comment-next-control-hover-bg-color, #f1f4f8);
 }
 .comment-next-ai-panel-actions button.comment-next-ai-generate {
   border-color: transparent;
   background: var(--comment-next-ai-color, #3b82f6);
   color: #fff;
   font-weight: 650;
+  box-shadow: 0 2px 8px
+    color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 28%, transparent);
+  transition:
+    opacity 140ms ease,
+    transform 120ms ease,
+    box-shadow 140ms ease;
+}
+.comment-next-ai-panel-actions
+  button.comment-next-ai-generate:hover:not(:disabled) {
+  box-shadow: 0 4px 12px
+    color-mix(in srgb, var(--comment-next-ai-color, #3b82f6) 36%, transparent);
+}
+.comment-next-ai-panel-actions
+  button.comment-next-ai-generate:active:not(:disabled) {
+  transform: scale(0.975);
 }
 .comment-next-ai-panel button:disabled {
   opacity: 0.45;

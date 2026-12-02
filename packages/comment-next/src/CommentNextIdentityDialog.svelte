@@ -31,7 +31,9 @@ const {
 } = $props();
 
 let dialog: HTMLDialogElement;
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let guestForm = $state<HTMLFormElement>();
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let guestChoice = $state<HTMLButtonElement>();
 let editingGuest = $state(false);
 const showGuestForm = $derived(editingGuest && !loggedIn && allowAnonymous);
@@ -163,23 +165,27 @@ function handleGuestSubmit(event: SubmitEvent) {
     background-image: linear-gradient(var(--comment-next-composer-background), var(--comment-next-composer-background));
     color: inherit;
     font: inherit;
-    box-shadow: 0 0.875rem 2.25rem rgb(0 0 0 / 0.22);
+    box-shadow:
+      0 18px 48px rgb(15 23 42 / 0.2),
+      0 2px 8px rgb(15 23 42 / 0.08);
+    animation: comment-next-identity-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .comment-next-identity-dialog::backdrop {
     background: var(--comment-next-modal-backdrop-color, rgb(15 23 42 / 0.42));
     background: color-mix(
       in srgb,
-      var(--comment-next-modal-backdrop-color, rgb(0 0 0 / 0.64)) 64%,
+      var(--comment-next-modal-backdrop-color, rgb(0 0 0 / 0.64)) 58%,
       transparent
     );
+    backdrop-filter: blur(4px);
   }
 
   .comment-next-identity-dialog-content {
     --comment-next-composer-control-height: 2.375rem;
     --comment-next-guest-fields-columns: repeat(2, minmax(0, 1fr));
     --comment-next-guest-website-column: 1 / -1;
-    padding: 1rem;
+    padding: 1.125rem;
   }
 
   .comment-next-identity-header,
@@ -243,14 +249,15 @@ function handleGuestSubmit(event: SubmitEvent) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.625rem;
-    min-height: 3rem;
-    padding: 0.375rem 0.625rem;
+    gap: 0.75rem;
+    min-height: 3.375rem;
+    padding: 0.5rem 0.75rem;
     border: 0;
     border-radius: 0;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 620;
     text-align: start;
+    transition: background-color 140ms ease, color 140ms ease;
   }
 
   .comment-next-identity-choice + .comment-next-identity-choice {
@@ -260,8 +267,16 @@ function handleGuestSubmit(event: SubmitEvent) {
   .comment-next-identity-choice-icon {
     display: grid;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.125rem;
+    height: 2.125rem;
+    border-radius: 0.625rem;
+    background: var(--comment-next-composer-rail-bg);
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .comment-next-identity-choice:hover .comment-next-identity-choice-icon {
+    background: var(--comment-next-composer-tint);
+    color: var(--comment-next-composer-accent);
   }
 
   .comment-next-identity-choice-icon,
@@ -316,9 +331,12 @@ function handleGuestSubmit(event: SubmitEvent) {
   }
 
   .comment-next-identity-confirm {
-    background: var(--comment-next-composer-tint);
-    color: var(--comment-next-composer-action-ink);
+    background: var(--comment-next-primary-color, var(--comment-next-composer-accent, #2563eb));
+    color: var(--comment-next-composer-submit-text, #ffffff);
     font-weight: 650;
+    padding-inline: 0.875rem;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 25%, transparent);
+    transition: background-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
   }
 
   .comment-next-identity-close:hover,
@@ -329,12 +347,29 @@ function handleGuestSubmit(event: SubmitEvent) {
   }
 
   .comment-next-identity-confirm:hover {
-    background: var(--comment-next-composer-action-hover);
+    background: var(--comment-next-primary-hover-color, color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 88%, #000));
   }
 
   .comment-next-identity-confirm:active {
-    background: var(--comment-next-composer-submit-bg);
-    color: var(--comment-next-composer-submit-text, var(--comment-next-composer-on-accent, #fff));
+    transform: scale(0.98);
+  }
+
+  @keyframes comment-next-identity-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.375rem) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .comment-next-identity-dialog {
+      animation: none;
+    }
   }
 
   .comment-next-identity-dialog button:focus-visible {

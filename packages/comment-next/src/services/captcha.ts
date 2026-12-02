@@ -24,6 +24,7 @@ export interface CommentNextGeeTestCaptchaConfig {
 }
 
 export interface CommentNextAltchaCaptchaConfig {
+  automatic?: boolean;
   algorithm?: string;
   cost?: number;
   expiresInSeconds?: number;
@@ -52,6 +53,7 @@ export interface CommentNextRecaptchaCaptchaConfig {
 export const RECAPTCHA_DEFAULT_API_SERVER = 'https://www.recaptcha.net';
 
 export interface CommentNextCaptchaConfig {
+  required?: boolean;
   anonymousCommentCaptcha?: boolean;
   type?: CommentNextCaptchaType;
   geeTest?: CommentNextGeeTestCaptchaConfig;

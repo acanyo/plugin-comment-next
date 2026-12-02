@@ -52,6 +52,7 @@ export interface CommentNextPageInfo {
 }
 
 export interface CommentNextComment {
+  permalink?: string;
   id: string;
   content: string;
   creationTime?: string;

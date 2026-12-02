@@ -1,5 +1,8 @@
 package com.xhhao.comment.widget;
 
+import com.xhhao.comment.widget.upload.CommentUpload;
+import com.xhhao.comment.widget.upload.CommentSubmission;
+import com.xhhao.comment.widget.upload.UploadReferences;
 import com.xhhao.comment.widget.badge.CommentNextBadgeAssignment;
 import com.xhhao.comment.widget.badge.CommentNextBadgeRule;
 import com.xhhao.comment.widget.badge.CommentNextBadgeProfile;
@@ -41,6 +44,7 @@ public class CommentWidgetPlugin extends BasePlugin {
 
     @Override
     public void start() {
+        registerUploads();
         registerBadgeRule();
         registerBadgeAssignment();
         registerBadgeProfile();
@@ -54,6 +58,39 @@ public class CommentWidgetPlugin extends BasePlugin {
             IndexSpecs.<CommentNextReplyQueueEntry, String>single("spec.username", String.class)
                 .indexFunc(entry -> Optional.ofNullable(entry.getSpec())
                     .map(CommentNextReplyQueueEntry.Spec::getUsername).orElse(null))));
+    }
+
+    private void registerUploads() {
+        schemeManager.register(CommentUpload.class, specs -> {
+            specs.add(
+                IndexSpecs.<CommentUpload, String>single("credentialHash", String.class).indexFunc(
+                    u -> u.getSpec().getCredentialHash()
+                )
+            );
+            specs.add(
+                IndexSpecs.<CommentUpload, String>single("uploadUrl", String.class).indexFunc(u ->
+                    UploadReferences.canonical(u.getSpec().getUrl())
+                )
+            );
+            specs.add(
+                IndexSpecs.<CommentUpload, String>single("creatorKey", String.class).indexFunc(
+                    u -> u.getSpec().getCreatorKey()
+                )
+            );
+        });
+        schemeManager.register(CommentSubmission.class, specs -> {
+            specs.add(
+                IndexSpecs.<CommentSubmission, String>single(
+                    "credentialHash",
+                    String.class
+                ).indexFunc(s -> s.getSpec().getCredentialHash())
+            );
+            specs.add(
+                IndexSpecs.<CommentSubmission, String>single("creatorKey", String.class).indexFunc(
+                    s -> s.getSpec().getCreatorKey()
+                )
+            );
+        });
     }
 
     private void registerBadgeRule() {
@@ -253,6 +290,8 @@ public class CommentWidgetPlugin extends BasePlugin {
     @Override
     public void stop() {
         actionGuard.dispose();
+        unregister(CommentUpload.class);
+        unregister(CommentSubmission.class);
         unregister(CommentNextReplyQueueEntry.class);
         unregister(CommentNextStyleProfile.class);
         unregister(CommentNextAiReplyRecord.class);

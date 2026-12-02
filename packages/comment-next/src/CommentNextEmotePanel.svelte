@@ -503,6 +503,7 @@ function saveRecentItemIds(ids: string[]) {
   .comment-next-emote-tabs {
     --at-apply: overflow-y-auto border-r border-solid [border-color:var(--comment-next-border-subtle-color,#dfe5ec)] bg-[var(--comment-next-emote-tabs-bg-color,#f6f8fb)] p-1.5;
     max-height: calc(var(--comment-next-emote-fixed-max-height, 22.5rem) - 3.25rem);
+    scrollbar-width: thin;
   }
 
   .comment-next-emote-content {
@@ -510,7 +511,7 @@ function saveRecentItemIds(ids: string[]) {
   }
 
   .comment-next-emote-tabs button {
-    --at-apply: flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[0.5rem] border-0 bg-transparent px-2 py-0 text-left text-[0.8125rem] text-[var(--comment-next-muted-color,#6b7687)] font-[650] font-inherit transition-[background-color,color,box-shadow,transform] duration-140 ease-in-out;
+    --at-apply: flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[0.5rem] border-0 bg-transparent px-2 py-0 text-left text-[0.8125rem] text-[var(--comment-next-muted-color,#6b7687)] font-[620] font-inherit transition-[background-color,color,box-shadow,transform] duration-140 ease-in-out;
   }
 
   .comment-next-emote-tabs button + button {
@@ -525,9 +526,13 @@ function saveRecentItemIds(ids: string[]) {
     --at-apply: text-[0.6875rem] text-[var(--comment-next-placeholder-color,#8b96a7)] tabular-nums;
   }
 
-  .comment-next-emote-tabs button:hover,
-  .comment-next-emote-tab-active {
-    --at-apply: bg-[var(--comment-next-bg-color,#ffffff)] text-[var(--comment-next-primary-color,rgb(59,130,246))] shadow-[0_1px_4px_rgb(15_23_42_/_0.08)];
+  .comment-next-emote-tabs button:hover {
+    --at-apply: bg-[var(--comment-next-control-hover-bg-color,#eef2f4)] text-[var(--comment-next-text-color,#172033)];
+  }
+
+  .comment-next-emote-tab-active,
+  .comment-next-emote-tab-active:hover {
+    --at-apply: bg-[var(--comment-next-bg-color,#ffffff)] text-[var(--comment-next-primary-color,rgb(59,130,246))] font-[680] shadow-[0_1px_4px_rgb(15_23_42_/_0.08)];
   }
 
   .comment-next-emote-grid {
@@ -535,6 +540,7 @@ function saveRecentItemIds(ids: string[]) {
     flex: 1 1 auto;
     min-height: 0;
     align-content: start;
+    scrollbar-width: thin;
   }
 
   .comment-next-emote-pagination {

@@ -40,6 +40,7 @@ function updateField(
       name="displayName"
       type="text"
       autocomplete="nickname"
+      placeholder="你的昵称"
       value={displayName}
       required
       pattern=".*\S.*"
@@ -52,6 +53,7 @@ function updateField(
       name="email"
       type="email"
       autocomplete="email"
+      placeholder="用于接收回复与头像"
       value={email}
       required
       oninput={(event) => updateField('email', event.currentTarget.value)}
@@ -64,6 +66,7 @@ function updateField(
       name="website"
       type="url"
       autocomplete="url"
+      placeholder="https://"
       value={website}
       oninput={(event) => updateField('website', event.currentTarget.value)}
     />
@@ -113,25 +116,37 @@ function updateField(
     width: 100%;
     min-width: 0;
     min-height: var(--comment-next-composer-control-height);
-    padding: 0.375rem 0.625rem;
+    padding: 0.375rem 0.6875rem;
     border: 1px solid var(--comment-next-field-border-color, var(--comment-next-border-color, #d5dde7));
     border-radius: var(--comment-next-composer-control-radius);
     background: var(--comment-next-field-bg-color, #fff);
     color: inherit;
     font: inherit;
-    font-size: 1rem;
+    font-size: 0.875rem;
     font-weight: 450;
-    transition: border-color 140ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+
+  .comment-next-field input::placeholder {
+    color: var(--comment-next-placeholder-color, #8b96a7);
+    opacity: 0.85;
   }
 
   .comment-next-field input:focus {
-    border-color: var(--comment-next-composer-accent);
-    outline: 1px solid var(--comment-next-composer-accent);
+    border-color: var(--comment-next-focus-border-color, var(--comment-next-composer-accent));
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--comment-next-composer-accent) 12%, transparent);
     background: var(--comment-next-field-focus-bg-color, #fff);
   }
 
   .comment-next-field input:disabled {
     opacity: 0.65;
+  }
+
+  @media (max-width: 40rem) {
+    .comment-next-field input {
+      font-size: 1rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

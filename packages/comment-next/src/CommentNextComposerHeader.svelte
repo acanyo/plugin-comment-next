@@ -34,10 +34,8 @@ const {
     justify-content: space-between;
     min-width: 0;
     gap: 0.5rem;
-    padding: 0.125rem 0.375rem 0.125rem var(--comment-next-composer-gutter);
-    border-block-end: 1px solid var(--comment-next-composer-rule);
-    border-start-start-radius: inherit;
-    border-start-end-radius: inherit;
+    padding: 0.25rem 0.375rem 0.25rem var(--comment-next-composer-gutter);
+    border-block-end: 1px solid color-mix(in srgb, var(--comment-next-composer-rule) 82%, transparent);
     background: var(--comment-next-composer-rail-bg);
     color: var(--comment-next-muted-color, #667085);
     font-size: 0.8125rem;
@@ -52,10 +50,14 @@ const {
     white-space: nowrap;
   }
 
+  .comment-next-reply-context-name :global(.comment-next-icon) {
+    color: var(--comment-next-composer-accent);
+  }
+
   .comment-next-reply-context-name strong {
     overflow: hidden;
     color: var(--comment-next-text-color, #172033);
-    font-weight: 650;
+    font-weight: 680;
     text-overflow: ellipsis;
   }
 
@@ -63,14 +65,15 @@ const {
     display: grid;
     place-items: center;
     flex: none;
-    width: var(--comment-next-composer-control-height);
-    height: var(--comment-next-composer-control-height);
+    width: 1.75rem;
+    height: 1.75rem;
     padding: 0;
     border: 0;
     border-radius: var(--comment-next-composer-control-radius);
     background: transparent;
     color: inherit;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
   }
 
   .comment-next-reply-context button:hover:not(:disabled) {

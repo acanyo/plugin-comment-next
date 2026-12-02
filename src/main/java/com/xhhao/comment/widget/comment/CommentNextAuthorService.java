@@ -58,9 +58,9 @@ class CommentNextAuthorService {
         return Mono.zip(
                 settingConfigGetter.getBadgeConfig()
                     .defaultIfEmpty(SettingConfigGetter.BadgeConfig.empty()),
-                identityLoader()
+                identityLoader(), settingConfigGetter.getAvatarServiceConfig()
             )
-            .map(tuple -> new CommentNextBadgeContext(tuple.getT1(), tuple.getT2()));
+            .map(tuple -> new CommentNextBadgeContext(tuple.getT1(), tuple.getT2(), tuple.getT3()));
     }
 
     private Mono<AuthorIdentityLoader> identityLoader() {
@@ -83,7 +83,7 @@ class CommentNextAuthorService {
         }
 
         if (Comment.CommentOwner.KIND_EMAIL.equals(owner.getKind())) {
-            return resolveEmailAuthor(owner);
+            return resolveEmailAuthor(owner, badgeContext.avatar());
         }
 
         return Mono.just(anonymousAuthor());
@@ -113,16 +113,16 @@ class CommentNextAuthorService {
                 tuple.getT2(),
                 owner,
                 tuple.getT3(),
-                tuple.getT4().orElse(null)
+                tuple.getT4().orElse(null), badgeContext.avatar()
             ))
             .defaultIfEmpty(userAuthor(owner, ROLE_MEMBER));
     }
 
-    private Mono<CommentNextAuthor> resolveEmailAuthor(Comment.CommentOwner owner) {
+    private Mono<CommentNextAuthor> resolveEmailAuthor(Comment.CommentOwner owner, SettingConfigGetter.AvatarServiceConfig config) {
         return CommentNextBadgeIdentity.email(owner.getName())
             .map(identity -> badgeProfileService.fetchSnapshot(identity)
-                .map(snapshot -> emailAuthor(owner, snapshot)))
-            .orElseGet(() -> Mono.just(emailAuthor(owner, CommentNextBadgeProfileSnapshot.empty())));
+                .map(snapshot -> emailAuthor(owner, snapshot, config)))
+            .orElseGet(() -> Mono.just(emailAuthor(owner, CommentNextBadgeProfileSnapshot.empty(), config)));
     }
 
     private Mono<String> resolveUserRole(String username, Set<String> adminUsernames) {
@@ -154,7 +154,7 @@ class CommentNextAuthorService {
 
     private CommentNextAuthor userAuthor(User user, String role, Comment.CommentOwner fallback,
         CommentNextBadgeProfileSnapshot profile,
-        ObjectNode identity) {
+        ObjectNode identity, SettingConfigGetter.AvatarServiceConfig config) {
         var spec = user.getSpec();
         var displayName = spec == null ? null : spec.getDisplayName();
         var avatar = spec == null ? null : spec.getAvatar();
@@ -167,7 +167,7 @@ class CommentNextAuthorService {
         return new CommentNextAuthor(
             username,
             firstText(displayName, fallback.getDisplayName(), username),
-            avatar,
+            com.xhhao.comment.widget.avatar.ConfiguredAvatar.resolve(config, false, spec == null ? null : spec.getEmail(), username, avatar),
             User.KIND,
             role,
             activeCommentCount,
@@ -190,12 +190,13 @@ class CommentNextAuthorService {
     }
 
     private CommentNextAuthor emailAuthor(Comment.CommentOwner owner,
-        CommentNextBadgeProfileSnapshot profile) {
+        CommentNextBadgeProfileSnapshot profile, SettingConfigGetter.AvatarServiceConfig config) {
         var displayName = firstText(owner.getDisplayName(), ANONYMOUS_DISPLAY_NAME);
         return new CommentNextAuthor(
             null,
             displayName,
-            owner.getAnnotation(Comment.CommentOwner.AVATAR_ANNO),
+            com.xhhao.comment.widget.avatar.ConfiguredAvatar.resolve(config, true, owner.getName(), null,
+                owner.getAnnotation(Comment.CommentOwner.AVATAR_ANNO)),
             Comment.CommentOwner.KIND_EMAIL,
             ROLE_ANONYMOUS,
             profile.activeCommentCount(),

@@ -78,6 +78,26 @@ class CommentNextCommentService {
             });
     }
 
+    Mono<ObjectNode> detail(String name, String replyName, CommentNextCommentQuery query) {
+        return Mono.zip(accessService.getCurrentAccess(), authorService.badgeContext()).flatMap(context -> {
+            var access = context.getT1();
+            var badges = context.getT2();
+            return visibleComment(name, query.toRef(), access).flatMap(comment -> {
+                var root = counterService.fetchUpvotes(CommentNextCounterService.COMMENTS_PLURAL, List.of(name))
+                    .flatMap(counts -> toCommentNode(comment, query, access, badges, counts.getOrDefault(name, 0)));
+                if (!StringUtils.hasText(replyName)) return root;
+                var target = client.fetch(Reply.class, replyName)
+                    .filterWhen(reply -> visibleToReplyRecipient(reply, comment, access))
+                    .flatMap(reply -> counterService.fetchUpvotes(CommentNextCounterService.REPLIES_PLURAL, List.of(replyName))
+                        .flatMap(counts -> mapper.toReplyNode(reply, badges, counts.getOrDefault(replyName, 0))));
+                return target.flatMap(reply -> root.map(node -> {
+                    node.putObject("replies").putArray("items").add(reply);
+                    return node;
+                }));
+            });
+        });
+    }
+
     Mono<CommentNextCommentLocation> locate(CommentNextCommentLocationQuery query) {
         return accessService.getCurrentAccess().flatMap(access -> {
             if (query.target() == CommentNextCommentLocationQuery.Target.COMMENT) {
@@ -89,7 +109,7 @@ class CommentNextCommentService {
                 .filter(reply -> reply.getSpec() != null
                     && StringUtils.hasText(reply.getSpec().getCommentName()))
                 .flatMap(reply -> visibleComment(reply.getSpec().getCommentName(), query.subject(), access)
-                    .filter(comment -> isVisibleReply(reply, comment, access)))
+                    .filterWhen(comment -> visibleToReplyRecipient(reply, comment, access)))
                 .flatMap(comment -> Mono.zip(
                     locateCommentPage(comment, query, access),
                     locateReplyPage(comment, query.targetName(), query.replySize(), access)
@@ -122,7 +142,7 @@ class CommentNextCommentService {
         var options = ListOptions.builder(notDeletingOptions())
             .andQuery(equal("spec.commentName", comment.getMetadata().getName())).build();
         var names = client.listAll(Reply.class, options, Sort.by("metadata.name"))
-            .filter(reply -> isVisibleReply(reply, comment, access))
+            .filterWhen(reply -> visibleToReplyRecipient(reply, comment, access))
             .sort(replyComparator())
             .map(reply -> reply.getMetadata().getName());
         return pageContaining(names, name, size);
@@ -197,11 +217,10 @@ class CommentNextCommentService {
                     Sort.by("metadata.name"))
                 .filter(reply -> reply.getSpec() != null)
                 .filter(reply -> isFeatured(reply.getMetadata().getAnnotations()))
-                .filter(reply -> {
+                .filterWhen(reply -> {
                     var comment = commentMap.get(reply.getSpec().getCommentName());
-                    return comment != null
-                        && isVisibleReply(reply, comment, access)
-                        && matchesSubject(comment.getSpec().getSubjectRef(), query);
+                    return comment != null && matchesSubject(comment.getSpec().getSubjectRef(), query)
+                        ? visibleToReplyRecipient(reply, comment, access) : Mono.just(false);
                 })
                 .collectList()
                 .flatMapMany(replies -> counterService.fetchUpvotes(
@@ -270,6 +289,14 @@ class CommentNextCommentService {
         return mapper.toCommentNode(comment, badgeContext, upvotes)
             .flatMap(commentNode -> {
                 if (!query.isWithReplies()) {
+                    var status = comment.getStatus();
+                    if (!access.anonymous() && status != null && status.getReplyCount() != null
+                        && !status.getReplyCount().equals(status.getVisibleReplyCount())) {
+                        return visibleReplies(comment, access).count().map(count -> {
+                            commentNode.withObject("/status").put("visibleReplyCount", count);
+                            return commentNode;
+                        });
+                    }
                     return Mono.just(commentNode);
                 }
                 return replyPageNode(comment, 1, query.getReplySize(), access, badgeContext)
@@ -280,13 +307,20 @@ class CommentNextCommentService {
 
     private Mono<ObjectNode> replyPageNode(Comment comment, int page, int replySize,
         CommentNextAccessContext access, CommentNextBadgeContext badgeContext) {
-        return client.list(Reply.class,
+        Mono<ListResult<Reply>> result;
+        if (!access.anonymous() && !access.canViewAll()) {
+            result = visibleReplies(comment, access)
+                .sort(replyComparator()).collectList()
+                .map(items -> new ListResult<>(page, replySize, items.size(), ListResult.subList(items, page, replySize)));
+        } else {
+            result = client.list(Reply.class,
                 reply -> isVisibleReply(reply, comment, access),
                 replyComparator(),
                 page,
                 replySize
-            )
-            .flatMap(replies -> counterService.fetchUpvotes(
+            );
+        }
+        return result.flatMap(replies -> counterService.fetchUpvotes(
                     CommentNextCounterService.REPLIES_PLURAL,
                     extensionNames(replies.getItems())
                 )
@@ -378,6 +412,31 @@ class CommentNextCommentService {
         return ListOptions.builder()
             .andQuery(ExtensionUtil.notDeleting())
             .build();
+    }
+
+    private Flux<Reply> visibleReplies(Comment comment, CommentNextAccessContext access) {
+        var options = ListOptions.builder(notDeletingOptions())
+            .andQuery(equal("spec.commentName", comment.getMetadata().getName())).build();
+        return client.listAll(Reply.class, options, Sort.by("metadata.name"))
+            .filterWhen(reply -> visibleToReplyRecipient(reply, comment, access));
+    }
+
+    private Mono<Boolean> visibleToReplyRecipient(Reply reply, Comment comment, CommentNextAccessContext access) {
+        if (isVisibleReply(reply, comment, access)) return Mono.just(true);
+        var spec = reply.getSpec();
+        if (access.anonymous() || ExtensionUtil.isDeleted(reply) || spec == null
+            || !comment.getMetadata().getName().equals(spec.getCommentName())
+            || !Boolean.TRUE.equals(spec.getApproved()) || !Boolean.TRUE.equals(spec.getHidden())) {
+            return Mono.just(false);
+        }
+        if (!StringUtils.hasText(spec.getQuoteReply())) {
+            return Mono.just(isOwner(comment.getSpec().getOwner(), access.username()));
+        }
+        return client.fetch(Reply.class, spec.getQuoteReply())
+            .filter(quoted -> !ExtensionUtil.isDeleted(quoted) && quoted.getSpec() != null
+                && spec.getCommentName().equals(quoted.getSpec().getCommentName()))
+            .map(quoted -> isOwner(quoted.getSpec().getOwner(), access.username()))
+            .defaultIfEmpty(false);
     }
 
     private boolean isVisibleReply(Reply reply, Comment comment, CommentNextAccessContext access) {

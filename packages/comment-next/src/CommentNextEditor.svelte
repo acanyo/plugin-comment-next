@@ -1051,12 +1051,54 @@ function isNodeInsideTransient(node: Node): boolean {
     node.parentElement?.closest('[data-comment-next-transient="true"]')
   );
 }
+let draggingFiles = $state(false);
+let dragCounter = 0;
+
+function handleDragEnter(event: DragEvent) {
+  if (
+    !allowImages ||
+    readOnly ||
+    !event.dataTransfer?.types.includes('Files')
+  ) {
+    return;
+  }
+  event.preventDefault();
+  dragCounter += 1;
+  draggingFiles = true;
+}
+
+function handleDragLeave(event: DragEvent) {
+  if (!draggingFiles) {
+    return;
+  }
+  event.preventDefault();
+  dragCounter = Math.max(0, dragCounter - 1);
+  if (dragCounter === 0) {
+    draggingFiles = false;
+  }
+}
+
+function handleDrop(event: DragEvent) {
+  dragCounter = 0;
+  draggingFiles = false;
+  if (
+    !allowImages ||
+    readOnly ||
+    !event.dataTransfer?.types.includes('Files')
+  ) {
+    return;
+  }
+  event.preventDefault();
+  const files = Array.from(event.dataTransfer.files).filter(isImageFile);
+  if (files.length) void onImagePaste(files);
+}
 </script>
 
 <div
   bind:this={editorWrapElement}
   class:comment-next-editor-wrap-inline={inlineSuggestion}
   class:comment-next-editor-wrap-selection={selectionTools}
+  class:comment-next-editor-wrap-dragging={draggingFiles}
   class="comment-next-editor-wrap"
 >
   <div
@@ -1073,9 +1115,24 @@ function isNodeInsideTransient(node: Node): boolean {
     onpointerdown={handleEditorPointerDown}
     onkeydown={handleEditorKeyDown}
     onblur={handleEditorBlur}
+    ondragenter={handleDragEnter}
+    ondragover={(event) => {
+      if (allowImages && !readOnly && event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault();
+      }
+    }}
+    ondragleave={handleDragLeave}
+    ondrop={handleDrop}
     onpaste={handleEditorPaste}
   >
   </div>
+
+  {#if draggingFiles}
+    <div class="comment-next-editor-drop-overlay" data-comment-next-transient="true" aria-hidden="true">
+      <CommentNextIcon name="image" size={18} />
+      <span>松开即可上传图片</span>
+    </div>
+  {/if}
 
   {#if inlineSuggestion}
     <div class="comment-next-editor-suggestion">
@@ -1161,15 +1218,36 @@ function isNodeInsideTransient(node: Node): boolean {
     background: var(--comment-next-editor-ai-surface-bg, var(--comment-next-composer-tint));
   }
 
+  .comment-next-editor-wrap-dragging {
+    background: color-mix(in srgb, var(--comment-next-composer-accent) 6%, transparent);
+  }
+
+  .comment-next-editor-drop-overlay {
+    position: absolute;
+    inset: 0.5rem;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    border: 1.5px dashed var(--comment-next-composer-accent);
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--comment-next-composer-background) 88%, var(--comment-next-composer-accent));
+    color: var(--comment-next-composer-accent);
+    font-size: 0.875rem;
+    font-weight: 620;
+    pointer-events: none;
+  }
+
   .comment-next-editor {
     box-sizing: border-box;
-    min-height: var(--comment-next-editor-min-height, var(--comment-next-composer-default-height, 8.25rem));
+    min-height: var(--comment-next-editor-min-height, var(--comment-next-composer-default-height, 6.75rem));
     max-width: 100%;
     min-width: 0;
     overflow-wrap: anywhere;
-    padding: var(--comment-next-editor-padding, 0.9375rem var(--comment-next-composer-gutter) 0.75rem);
+    padding: var(--comment-next-editor-padding, 0.875rem var(--comment-next-composer-gutter) 0.75rem);
     color: inherit;
-    font-size: var(--comment-next-font-size, inherit);
+    font-size: var(--comment-next-font-size, 0.9375rem);
     line-height: 1.65;
     caret-color: var(--comment-next-composer-accent);
     outline: none;
@@ -1209,7 +1287,9 @@ function isNodeInsideTransient(node: Node): boolean {
   }
 
   .comment-next-editor :global(.comment-next-editor-image) {
-    --at-apply: inline-block max-w-full align-middle object-contain;
+    --at-apply: my-2 block max-w-full rounded-[0.5625rem] border border-solid [border-color:var(--comment-next-border-subtle-color,#dfe5ec)] object-contain;
+    max-height: 15rem;
+    background: color-mix(in srgb, var(--comment-next-composer-rail-bg, #f8fafc) 65%, transparent);
   }
 
   .comment-next-editor :global(.comment-next-editor-lottie) {

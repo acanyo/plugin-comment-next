@@ -48,9 +48,9 @@ class CommentNextIpLocationBackfillTest {
     }
 
     @Test
-    void requiresTheSavedDisplayAndOnlineLookupSettings() {
+    void requiresDisplayAndAtLeastOneLookupProvider() {
         when(settings.getIpLocationConfig())
-            .thenReturn(Mono.just(IpLocationConfig.empty()))
+            .thenReturn(Mono.just(IpLocationConfig.empty().setOfflineLookupEnabled(false)))
             .thenReturn(Mono.just(IpLocationConfig.empty().setEnabled(false).setOnlineLookupEnabled(true)));
 
         for (int i = 0; i < 2; i++) {

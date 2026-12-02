@@ -20,6 +20,9 @@ export interface CommentNextPluginConfig {
 }
 
 export interface CommentNextAvatarConfig {
+  service?: 'default' | 'gravatar' | 'custom';
+  urlTemplate?: string;
+  audience?: 'anonymous' | 'missing' | 'all';
   fallbackAvatars?: Array<{ url?: string }>;
 }
 
@@ -34,6 +37,8 @@ export interface CommentNextBasicConfig {
   withReplies?: boolean;
   withReplySize?: number;
   enablePrivateComment?: boolean;
+  allowNotificationConfigurable?: boolean;
+  showPrivateCommentBadge?: boolean;
   showCommenterDevice?: boolean;
   enableImageLightbox?: boolean;
 }
@@ -101,6 +106,7 @@ export interface CommentNextReportConfig {
 }
 
 export interface CommentNextEditorConfig {
+  enableEmoji?: boolean;
   placeholder?: string;
 }
 

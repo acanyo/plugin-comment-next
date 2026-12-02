@@ -4,7 +4,11 @@ import '@xhhao/comment-next/comment-next.css';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = withDefaults(
-  defineProps<{ autoFocus?: boolean; allowImages?: boolean }>(),
+  defineProps<{
+    autoFocus?: boolean;
+    allowImages?: boolean;
+    initialContent?: string;
+  }>(),
   { allowImages: true }
 );
 
@@ -75,6 +79,7 @@ function applyEditorOptions() {
 <template>
   <comment-next
     ref="editorRef"
+    :initialContent.prop="props.initialContent"
     placeholder="编写评论"
   ></comment-next>
 </template>

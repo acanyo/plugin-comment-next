@@ -145,6 +145,9 @@ const handleSubmit = $derived.by(() => {
       content: payload.content,
       allowedLottieHosts,
       captchaCode: payload.captchaCode,
+      allowNotification: payload.allowNotification,
+      media: payload.media,
+      hidden: payload.hidden,
       owner: payload.owner,
     };
     const result = target
@@ -156,7 +159,6 @@ const handleSubmit = $derived.by(() => {
       : await createComment({
           ...common,
           ...subjectRef,
-          hidden: payload.hidden,
           snippet: payload.snippet,
         });
     lastSubmission = {
@@ -196,7 +198,7 @@ function getSubjectDomId() {
   {showCaptcha}
   {captchaType}
   {captchaConfig}
-  enablePrivate={!isReply && enablePrivate}
+  {enablePrivate}
   {loading}
   {submitting}
   {commandMenuOpen}

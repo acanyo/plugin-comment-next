@@ -56,6 +56,7 @@ import {
   getImageUploadErrorMessage,
   uploadCommentImage,
 } from './services/uploads';
+import { useWidgetSettings } from './services/widget-context';
 import { createSnippetQuoteHtml, normalizeSnippetText } from './snippets/text';
 import type { CommentNextComment } from './types/comment';
 import type { CommentNextComposerSubmitPayload } from './types/composer';
@@ -102,7 +103,19 @@ type CommentNextEditorRef = {
   consumeCommandTrigger: () => void;
 };
 
+import {
+  type DraftMedia,
+  draftImagePrefix,
+  loadDraftFile,
+  newUploadToken,
+  removeDraftFile,
+  saveDraftFile,
+} from './services/image-draft-store';
+
+import { releaseUnusedTicket } from './services/image-submission';
+
 type PendingImageUpload = {
+  id: string;
   src: string;
   file: File;
 };
@@ -133,6 +146,7 @@ const {
   commandMenuOpen = false,
   inlineSuggestion = false,
   selectionTools = false,
+  initialContent = '',
   placeholder = '写下你的评论...',
   subject = '',
   draftTarget,
@@ -179,6 +193,7 @@ const {
   commandMenuOpen?: boolean;
   inlineSuggestion?: boolean;
   selectionTools?: boolean;
+  initialContent?: string;
   placeholder?: string;
   subject?: string;
   draftTarget?: string;
@@ -247,6 +262,8 @@ let imageUploading = $state(false);
 let submitMessage = $state('');
 let submitMessageType = $state<'error' | 'success'>('error');
 let snippetAnchor = $state<CommentNextSnippetAnchor | undefined>();
+const settings = useWidgetSettings();
+let allowNotification = $state(true);
 let privateComment = $state(false);
 let restoredDraft = $state(false);
 let identityPrompt = $state<{
@@ -256,6 +273,8 @@ let identityPrompt = $state<{
 }>();
 const componentId = $props.id();
 const identityDialogId = `${componentId}-identity`;
+let media: DraftMedia | undefined;
+let restoringImages = $state(false);
 let pendingImageUploads = new Map<string, PendingImageUpload>();
 const suspendedDrafts = new Map<string, SuspendedDraft>();
 let draftSlot: DraftSlot | undefined;
@@ -267,7 +286,10 @@ const currentUser = $derived(
 const isLoggedIn = $derived(Boolean(currentUser) || loggedIn);
 const isSubmitting = $derived(submitting || localSubmitting);
 const canSubmitPrivate = $derived(
-  enablePrivate && isLoggedIn && showFooter && showSubmitArea
+  enablePrivate &&
+    (isLoggedIn || allowAnonymous) &&
+    showFooter &&
+    showSubmitArea
 );
 const snippetQuote = $derived(normalizeSnippetText(snippetAnchor?.exact ?? ''));
 const draftKey = $derived(
@@ -305,7 +327,9 @@ const anonymousMissingRequired = $derived(
     allowAnonymous &&
     (!anonymousDisplayName.trim() || !anonymousEmail.trim())
 );
-const captchaRequired = $derived(!isLoggedIn && allowAnonymous && showCaptcha);
+const captchaRequired = $derived(
+  captchaConfig?.required ?? (!isLoggedIn && allowAnonymous && showCaptcha)
+);
 const captchaMissingRequired = $derived(captchaRequired && !captchaCode.trim());
 const captchaMissingMessage = $derived(
   isLocalImageCaptcha(captchaType) ? '请先填写验证码' : '请先完成验证'
@@ -397,7 +421,7 @@ $effect(() => {
   const email = anonymousEmail;
   let cancelled = false;
 
-  getAnonymousAvatarUrl(email)
+  getAnonymousAvatarUrl(email, 96, avatarConfig)
     .then((avatarUrl) => {
       if (!cancelled) {
         anonymousAvatarUrl = avatarUrl;
@@ -470,6 +494,7 @@ export function focus() {
 export function isBusy(): boolean {
   return (
     isSubmitting ||
+    restoringImages ||
     loading ||
     imageUploading ||
     Boolean(identityPrompt) ||
@@ -481,7 +506,11 @@ export function isBusy(): boolean {
 export function reset() {
   snippetAnchor = undefined;
   privateComment = false;
+  allowNotification = true;
   restoredDraft = false;
+  for (const image of media?.images ?? [])
+    void removeDraftFile(image.id).catch(() => {});
+  media = undefined;
   clearPendingImageUploads();
   editorRef?.setHtml('');
   handleEditorChange('');
@@ -538,7 +567,13 @@ function suspendDraft() {
     (hasContent(editorHtml) || snippetAnchor)
   ) {
     suspendedDrafts.set(draftSlot.key ?? draftSlot.target, {
-      draft: { html: editorHtml, snippet: snippetAnchor, privateComment },
+      draft: {
+        html: editorHtml,
+        snippet: snippetAnchor,
+        privateComment,
+        allowNotification,
+        media,
+      },
       uploads: pendingImageUploads,
       saved: draftSlot.saved,
     });
@@ -546,6 +581,8 @@ function suspendDraft() {
     clearPendingImageUploads();
   }
   pendingImageUploads = new Map();
+  media = undefined;
+  restoringImages = false;
 }
 
 function restoreDraft(editor: CommentNextEditorRef, allowPrivate: boolean) {
@@ -577,25 +614,117 @@ function restoreDraft(editor: CommentNextEditorRef, allowPrivate: boolean) {
       ? usable.html
       : cleanDraftHtml(usable.html, allowImages, emoteConfig?.allowedHosts)
     : '';
+  media = usable?.media;
+  if (media && usable === afterLogin) {
+    const template = document.createElement('template');
+    template.innerHTML = editorHtml;
+    for (const image of media.images) {
+      if (!image.uploadId || !image.url) continue;
+      for (const node of template.content.querySelectorAll<HTMLImageElement>(
+        'img[src]'
+      )) {
+        if (node.src === new URL(image.url, location.origin).href)
+          node.setAttribute('src', draftImagePrefix() + image.id);
+      }
+    }
+    editorHtml = template.innerHTML;
+    media = {
+      token: newUploadToken(),
+      images: media.images.map((image) =>
+        image.uploadId ? { id: image.id } : image
+      ),
+    };
+  }
+  if (!suspended && media && slot) {
+    const expected = media;
+    restoringImages = true;
+    void restoreLocalImages(slot, expected, editor)
+      .catch(() => {
+        if (draftSlot === slot)
+          showSubmitMessage('图片草稿未完整恢复，请重新选择缺失图片。');
+      })
+      .finally(() => {
+        if (draftSlot === slot) restoringImages = false;
+      });
+  }
   snippetAnchor = usable?.snippet;
   privateComment = usable?.privateComment ?? false;
+  allowNotification = usable?.allowNotification ?? true;
   restoredDraft = hasContent(editorHtml) || Boolean(snippetAnchor);
   editor.setHtml(editorHtml);
   if (usable && (pending || usable === afterLogin)) persistDraft();
   if (afterLogin && usable === afterLogin && slot?.synchronized) {
-    clearCommentDraft(commentDraftKey(slot.target), JSON.stringify(afterLogin));
+    const oldKey = commentDraftKey(slot.target);
+    const old = readCommentDraft(oldKey);
+    if (old && JSON.stringify(old.draft) === JSON.stringify(afterLogin))
+      clearCommentDraft(oldKey, old.serialized);
   }
   onChange(editorHtml);
 }
 
+async function restoreLocalImages(
+  slot: DraftSlot,
+  source: DraftMedia,
+  editor: CommentNextEditorRef
+) {
+  for (const image of source.images) {
+    if (image.url) continue;
+    const marker = draftImagePrefix() + image.id;
+    if (!getImageSrcs(editorHtml).has(marker)) continue;
+    const file = await loadDraftFile(image.id);
+    if (draftSlot !== slot || media !== source) return;
+    if (!file) {
+      showSubmitMessage('图片草稿未完整恢复，请重新选择缺失图片。');
+      continue;
+    }
+    const src = URL.createObjectURL(file);
+    pendingImageUploads.set(src, { id: image.id, src, file });
+    editor.replaceImageSrc(marker, src, file.name);
+  }
+}
+
+let initializedEditor: CommentNextEditorRef | undefined;
+let initializedContent: string | undefined;
+$effect(() => {
+  const editor = editorRef;
+  if (
+    !draftTarget &&
+    editor &&
+    !showSubmitArea &&
+    (editor !== initializedEditor || initialContent !== initializedContent)
+  ) {
+    initializedEditor = editor;
+    initializedContent = initialContent;
+    const html = sanitizeCommentSubmitHtml(
+      initialContent,
+      emoteConfig?.allowedHosts
+    );
+    editor.setHtml(html);
+    editorHtml = html;
+    onChange(html);
+  }
+});
+
 function snapshotDraft(): CommentDraft | undefined {
+  const template = document.createElement('template');
+  template.innerHTML = editorHtml;
+  for (const image of template.content.querySelectorAll('img[src]')) {
+    const local = pendingImageUploads.get(image.getAttribute('src') ?? '');
+    if (local) image.setAttribute('src', draftImagePrefix() + local.id);
+  }
   const html = cleanDraftHtml(
-    editorHtml,
+    template.innerHTML,
     allowImages,
     emoteConfig?.allowedHosts
   );
   return hasContent(html) || snippetQuote
-    ? { html, snippet: snippetAnchor, privateComment }
+    ? {
+        html,
+        snippet: snippetAnchor,
+        privateComment,
+        allowNotification,
+        ...(media ? { media } : {}),
+      }
     : undefined;
 }
 
@@ -666,12 +795,42 @@ async function confirmGuestIdentity() {
   await submitComposer({ allowCaptchaDialog: true });
 }
 
-function handleLogin() {
+async function handleLogin() {
+  if (media) {
+    try {
+      if (!(await releaseUnusedTicket(baseUrl, media.token))) {
+        showSubmitMessage(
+          '请先在当前身份下确认上次带图提交的结果，再继续登录。'
+        );
+        return;
+      }
+    } catch {
+      showSubmitMessage('无法确认上次带图提交，请稍后再试。');
+      return;
+    }
+  }
   if (!isLoggedIn) rememberCommentDraftForLogin(draftTarget, snapshotDraft());
   const redirectHash = loginRedirectHash || window.location.hash;
   window.location.href = `/login?redirect_uri=${encodeURIComponent(
     window.location.pathname + window.location.search + redirectHash
   )}`;
+}
+
+function submitShortcut(form: HTMLFormElement) {
+  function handleKey(event: KeyboardEvent) {
+    if (
+      !showSubmitArea ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      event.key !== 'Enter' ||
+      !(event.ctrlKey || event.metaKey)
+    )
+      return;
+    event.preventDefault();
+    if (!event.repeat && !isBusy()) form.requestSubmit();
+  }
+  form.addEventListener('keydown', handleKey);
+  return { destroy: () => form.removeEventListener('keydown', handleKey) };
 }
 
 function closeFloatingPanels() {
@@ -721,6 +880,14 @@ async function submitComposer({
   }
 
   const rawContent = editorRef?.getHtml() || editorHtml;
+  if (
+    [...getImageSrcs(rawContent)].some((src) =>
+      src.startsWith(draftImagePrefix())
+    )
+  ) {
+    showSubmitMessage('有本地图片尚未恢复，请等待或删除后重新选择。');
+    return;
+  }
 
   if (!hasContent(rawContent)) {
     showSubmitMessage(
@@ -789,6 +956,17 @@ async function submitComposer({
         ? `${createSnippetQuoteHtml(quote)}${editorContent}`
         : editorContent,
       hidden,
+      media: media
+        ? {
+            token: media.token,
+            images: media.images.filter(
+              (image) => image.url && getImageSrcs(editorContent).has(image.url)
+            ),
+          }
+        : undefined,
+      allowNotification: settings()?.basic?.allowNotificationConfigurable
+        ? allowNotification
+        : true,
       captchaCode: resolvedCaptchaCode,
       owner: isLoggedIn
         ? undefined
@@ -1075,13 +1253,22 @@ async function handleImageUpload(file: File) {
     return;
   }
 
+  const id = newUploadToken();
+  media ??= { token: newUploadToken(), images: [] };
+  media.images.push({ id });
   const src = URL.createObjectURL(file);
   pendingImageUploads.set(src, {
+    id,
     src,
     file,
   });
   editorRef?.insertImage(src, file.name || '图片');
-  showSubmitMessage('图片已添加，将在提交评论时上传。', 'success');
+  try {
+    await saveDraftFile(id, file);
+    showSubmitMessage('图片已加入草稿，将在提交时上传。', 'success');
+  } catch {
+    showSubmitMessage('浏览器无法保存图片草稿。请启用本地存储后重新选择图片。');
+  }
 }
 
 async function handleImagePaste(files: File[]) {
@@ -1102,7 +1289,33 @@ async function handleImagePaste(files: File[]) {
 }
 
 async function prepareContentForSubmit(rawContent: string): Promise<string> {
-  await uploadPendingImagesForSubmit(rawContent);
+  const source = media;
+  if (source) {
+    const referenced = getImageSrcs(rawContent);
+    const expired = source.images.filter(
+      (image) =>
+        image.uploadId &&
+        image.url &&
+        referenced.has(image.url) &&
+        image.expires !== undefined &&
+        image.expires <= Date.now()
+    );
+    if (expired.length && (await releaseUnusedTicket(baseUrl, source.token))) {
+      for (const image of expired) {
+        const file = await loadDraftFile(image.id);
+        if (!file || !image.url)
+          throw new Error('临时图片已到期，请重新选择图片。');
+        const src = URL.createObjectURL(file);
+        pendingImageUploads.set(src, { id: image.id, src, file });
+        const old = image.url;
+        delete image.url;
+        delete image.uploadId;
+        delete image.expires;
+        editorRef?.replaceImageSrc(old, src, file.name);
+      }
+    }
+  }
+  await uploadPendingImagesForSubmit(editorRef?.getHtml() || rawContent);
   return sanitizeCommentSubmitHtml(
     editorRef?.getHtml() || editorHtml,
     emoteConfig?.allowedHosts
@@ -1125,8 +1338,17 @@ async function uploadPendingImagesForSubmit(rawContent: string): Promise<void> {
       const result = await uploadCommentImage({
         baseUrl: uploadBaseUrl,
         file: pendingUpload.file,
+        token: media?.token,
       });
-      const uploadedUrl = result.url;
+      const uploadedUrl = new URL(result.url, window.location.origin).href;
+      const image = media?.images.find(
+        (image) => image.id === pendingUpload.id
+      );
+      if (image) {
+        image.url = uploadedUrl;
+        image.uploadId = result.uploadId;
+        image.expires = Date.now() + 23 * 60 * 60 * 1000;
+      }
 
       editorRef?.replaceImageSrc(
         pendingUpload.src,
@@ -1134,6 +1356,7 @@ async function uploadPendingImagesForSubmit(rawContent: string): Promise<void> {
         result.filename || pendingUpload.file.name || '图片'
       );
       revokePendingImageUpload(pendingUpload.src);
+      persistDraft();
     }
   } finally {
     imageUploading = false;
@@ -1161,6 +1384,13 @@ function pruneUnusedPendingImages(html: string) {
 
   for (const pendingUpload of Array.from(pendingImageUploads.values())) {
     if (!referencedSrcs.has(pendingUpload.src)) {
+      const image = media?.images.find(
+        (entry) => entry.id === pendingUpload.id
+      );
+      if (media && image && !image.url) {
+        media.images = media.images.filter((entry) => entry.id !== image.id);
+        void removeDraftFile(image.id).catch(() => {});
+      }
       revokePendingImageUpload(pendingUpload.src);
     }
   }
@@ -1355,6 +1585,12 @@ function validateAiInput(
   return '';
 }
 
+const hasComposerContent = $derived(
+  Boolean(textFromHtml(editorHtml).trim()) ||
+    /<(?:img|halo-lottie)\b/i.test(editorHtml) ||
+    Boolean(snippetQuote)
+);
+
 function resolveAiWritingEnabled(): boolean {
   if (!aiConfig?.enabled) {
     return false;
@@ -1500,11 +1736,13 @@ function resolveMentionName(
     class:comment-next-reply-composer={variant === "reply"}
     class:comment-next-composer-compact={compact}
     class:comment-next-composer-embedded={!showSubmitArea}
+    class:comment-next-composer-ready={hasComposerContent}
     class="comment-next-composer"
     data-base-url={baseUrl}
     data-subject={subject}
     aria-label={showAccountFields || showHeader ? (isReply ? '回复评论' : '写评论') : undefined}
     novalidate
+    use:submitShortcut
     onsubmit={handleSubmit}
   >
     <div class="comment-next-composer-surface">
@@ -1587,12 +1825,16 @@ function resolveMentionName(
             {allowAnonymous}
             {enablePrivate}
             {privateComment}
+            notificationConfigurable={settings()?.basic?.allowNotificationConfigurable}
+            {allowNotification}
+            onNotificationChange={(value) => { allowNotification = value; persistDraft(); }}
             onPrivateChange={(checked) => {
               privateComment = checked;
               persistDraft();
             }}
             submitting={isSubmitting}
             submitDisabled={externalCaptchaStarting}
+            submitReady={hasComposerContent}
             submitLabel={resolvedSubmitLabel}
             {loginLabel}
             aiLabel={resolvedAiLabel}
@@ -1761,12 +2003,12 @@ function resolveMentionName(
   }
 
   .comment-next-composer {
-    --comment-next-composer-gutter: 1.125rem;
+    --comment-next-composer-gutter: 1rem;
     --comment-next-composer-writing-inset: var(--comment-next-composer-gutter);
-    --comment-next-composer-default-height: 9.25rem;
-    --comment-next-composer-default-mobile-height: 8rem;
-    --comment-next-composer-control-height: 2.125rem;
-    --comment-next-composer-action-padding: 0.375rem;
+    --comment-next-composer-default-height: 6.75rem;
+    --comment-next-composer-default-mobile-height: 6rem;
+    --comment-next-composer-control-height: 2rem;
+    --comment-next-composer-action-padding: 0.4375rem;
     --comment-next-composer-action-inset: 0.75rem;
     container: comment-next-composer / inline-size;
     box-sizing: border-box;
@@ -1777,8 +2019,8 @@ function resolveMentionName(
   }
 
   .comment-next-reply-composer {
-    --comment-next-composer-default-height: 6rem;
-    --comment-next-composer-default-mobile-height: 5.5rem;
+    --comment-next-composer-default-height: 5rem;
+    --comment-next-composer-default-mobile-height: 4.75rem;
   }
 
   .comment-next-composer-embedded {
@@ -1788,8 +2030,8 @@ function resolveMentionName(
 
   .comment-next-composer-compact {
     --comment-next-composer-gutter: 0.8125rem;
-    --comment-next-composer-action-padding: 0.3125rem;
-    --comment-next-composer-action-inset: 0.5rem;
+    --comment-next-composer-action-padding: 0.375rem;
+    --comment-next-composer-action-inset: 0.5625rem;
   }
 
   .comment-next-composer-avatar {
@@ -1798,6 +2040,9 @@ function resolveMentionName(
     flex: none;
     place-items: center;
     line-height: 0;
+    border-radius: var(--comment-next-avatar-rounded, 9999px);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--comment-next-border-color, #d5dde7) 75%, transparent);
+    transition: box-shadow 150ms ease, transform 150ms ease;
   }
 
   .comment-next-composer-avatar-placeholder {
@@ -1817,15 +2062,33 @@ function resolveMentionName(
     width: 100%;
     max-width: 100%;
     min-width: 0;
+    overflow: hidden;
     border: 1px solid var(--comment-next-field-border-color, var(--comment-next-border-color, #d5dde7));
     border-radius: var(--comment-next-composer-radius);
     background: var(--comment-next-composer-background);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 4px 14px -4px rgb(15 23 42 / 0.05);
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+
+  .comment-next-composer-surface:hover:not(:focus-within) {
+    border-color: color-mix(
+      in srgb,
+      var(--comment-next-field-border-color, var(--comment-next-border-color, #d5dde7)) 86%,
+      var(--comment-next-text-color, #172033)
+    );
   }
 
   .comment-next-composer-surface:focus-within {
-    border-color: var(--comment-next-focus-border-color, var(--comment-next-composer-accent));
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--comment-next-composer-accent) 8%, transparent);
+    border-color: color-mix(
+      in srgb,
+      var(--comment-next-focus-border-color, var(--comment-next-composer-accent)) 68%,
+      var(--comment-next-field-border-color, var(--comment-next-border-color, #d5dde7))
+    );
+    box-shadow:
+      0 0 0 2.5px color-mix(in srgb, var(--comment-next-composer-accent) 9%, transparent),
+      0 6px 18px -6px rgb(15 23 42 / 0.06);
   }
 
   .comment-next-composer-writing {
@@ -1836,13 +2099,14 @@ function resolveMentionName(
 
   .comment-next-composer-surface :global(.comment-next-composer-action-row) {
     padding: var(--comment-next-composer-action-padding) var(--comment-next-composer-action-inset);
-    background: linear-gradient(var(--comment-next-composer-rule), var(--comment-next-composer-rule))
-      center top / calc(100% - 2 * var(--comment-next-composer-action-inset)) 1px no-repeat;
+    border-block-start: 1px solid color-mix(in srgb, var(--comment-next-composer-rule) 82%, transparent);
+    background: var(--comment-next-composer-rail-bg);
   }
 
   .comment-next-guest-details {
-    padding: 0.75rem var(--comment-next-composer-gutter) 0.5rem;
-    border-block-start: 1px solid var(--comment-next-composer-rule);
+    padding: 0.75rem var(--comment-next-composer-gutter) 0.625rem;
+    border-block-start: 1px solid color-mix(in srgb, var(--comment-next-composer-rule) 82%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-rail-bg) 55%, var(--comment-next-composer-background));
   }
 
   .comment-next-composer-identity {
@@ -1858,10 +2122,16 @@ function resolveMentionName(
     background: transparent;
     color: var(--comment-next-text-color, #172033);
     cursor: pointer;
+    transition: background-color 140ms ease;
   }
 
   .comment-next-composer-identity:hover:not(:disabled) {
     background: var(--comment-next-control-hover-bg-color, #eef2f4);
+  }
+
+  .comment-next-composer-identity:hover:not(:disabled) .comment-next-composer-avatar {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--comment-next-composer-accent) 42%, transparent);
+    transform: scale(1.03);
   }
 
   .comment-next-composer-identity:focus-visible {
@@ -1877,13 +2147,14 @@ function resolveMentionName(
   .comment-next-snippet-quote {
     display: flex;
     align-items: flex-start;
-    gap: 0.625rem;
+    gap: 0.5625rem;
     min-width: 0;
-    margin: 0.625rem var(--comment-next-composer-gutter) 0 var(--comment-next-composer-writing-inset);
-    padding: 0.625rem 0.5rem 0.625rem 0.75rem;
-    border: 1px solid var(--comment-next-border-subtle-color, #e7ecf2);
+    margin: 0.75rem var(--comment-next-composer-gutter) 0 var(--comment-next-composer-writing-inset);
+    padding: 0.5625rem 0.5rem 0.5625rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--comment-next-border-subtle-color, #e7ecf2) 90%, transparent);
+    border-inline-start: 2.5px solid var(--comment-next-composer-accent);
     border-radius: 0.5rem;
-    background: var(--comment-next-composer-tint);
+    background: color-mix(in srgb, var(--comment-next-composer-tint) 48%, var(--comment-next-composer-background));
     color: var(--comment-next-composer-accent);
   }
 

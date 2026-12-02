@@ -35,7 +35,7 @@ class CommentNextIpLocationBackfill {
     private static final String NAME_FIELD = "metadata.name";
     private static final int PAGE_SIZE = 100;
     private static final Duration LOOKUP_PAUSE = Duration.ofMillis(200);
-    private static final String DISABLED_MESSAGE = "请先保存并开启 IP 属地显示和在线属地查询。";
+    private static final String DISABLED_MESSAGE = "请先保存并开启 IP 属地显示和属地查询。";
 
     private final ReactiveExtensionClient client;
     private final CommentNextIpLocationRecorder recorder;
@@ -45,14 +45,18 @@ class CommentNextIpLocationBackfill {
     private volatile Progress progress = new Progress(State.IDLE, 0, 0, 0, 0);
 
     Mono<Status> status() {
-        return lookupEnabled().map(enabled -> new Status(enabled, progress));
+        return lookupEnabled(false).map(enabled -> new Status(enabled, progress));
     }
 
     Mono<Status> start() {
-        return lookupEnabled().map(this::startIfIdle);
+        return lookupEnabled(false).map(enabled -> startIfIdle(enabled, false));
     }
 
-    private synchronized Status startIfIdle(boolean enabled) {
+    Mono<Status> startOffline() {
+        return lookupEnabled(true).map(enabled -> startIfIdle(enabled, true));
+    }
+
+    private synchronized Status startIfIdle(boolean enabled, boolean offlineOnly) {
         if (progress.state() == State.RUNNING) {
             return new Status(enabled, progress);
         }
@@ -62,23 +66,23 @@ class CommentNextIpLocationBackfill {
 
         var started = new Progress(State.RUNNING, 0, 0, 0, 0);
         progress = started;
-        task.update(Mono.defer(this::run)
+        task.update(Mono.defer(() -> run(offlineOnly))
             .subscribeOn(Schedulers.boundedElastic())
             .subscribe(null, this::finishWithError, () -> finish(State.COMPLETED)));
         return new Status(true, started);
     }
 
-    private Mono<Void> run() {
+    private Mono<Void> run(boolean offlineOnly) {
         // Retry misses from earlier runs and keep the shared cache for this run.
         cache.clearMisses();
-        return Flux.concat(scan(Comment.class, Comment::getSpec), scan(Reply.class, Reply::getSpec))
+        return Flux.concat(scan(Comment.class, Comment::getSpec, offlineOnly), scan(Reply.class, Reply::getSpec, offlineOnly))
             .doOnNext(outcome -> progress = progress.count(outcome))
             .then();
     }
 
     private <E extends AbstractExtension> Flux<Outcome> scan(Class<E> type,
-        Function<E, ? extends Comment.BaseCommentSpec> specOf) {
-        return page(type, null)
+        Function<E, ? extends Comment.BaseCommentSpec> specOf, boolean offlineOnly) {
+        return page(type, null, offlineOnly)
             .expand(current -> {
                 if (!current.hasNext()) {
                     return Mono.empty();
@@ -86,7 +90,7 @@ class CommentNextIpLocationBackfill {
                 return current.getItems().stream()
                     .map(item -> item.getMetadata().getName())
                     .max(Comparator.naturalOrder())
-                    .map(after -> page(type, after))
+                    .map(after -> page(type, after, offlineOnly))
                     .orElseGet(Mono::empty);
             })
             .concatMap(current -> Flux.fromIterable(current.getItems())
@@ -94,14 +98,16 @@ class CommentNextIpLocationBackfill {
                     if (!recorder.needsLocation(item)) {
                         return Mono.just(Outcome.SKIPPED);
                     }
-                    return recorder.record(type, item.getMetadata().getName(), specOf)
+                    String name = item.getMetadata().getName();
+                    if (offlineOnly) return recorder.recordOffline(type, name, specOf);
+                    return recorder.record(type, name, specOf)
                         .delayUntil(outcome -> outcome == Outcome.SKIPPED
                             ? Mono.empty() : Mono.delay(LOOKUP_PAUSE));
                 }));
     }
 
-    private <E extends AbstractExtension> Mono<ListResult<E>> page(Class<E> type, String after) {
-        return Mono.defer(() -> lookupEnabled().flatMap(enabled -> {
+    private <E extends AbstractExtension> Mono<ListResult<E>> page(Class<E> type, String after, boolean offlineOnly) {
+        return Mono.defer(() -> lookupEnabled(offlineOnly).flatMap(enabled -> {
             if (!enabled) {
                 return Mono.error(new LookupDisabledException());
             }
@@ -113,9 +119,9 @@ class CommentNextIpLocationBackfill {
         }));
     }
 
-    private Mono<Boolean> lookupEnabled() {
+    private Mono<Boolean> lookupEnabled(boolean offlineOnly) {
         return settings.getIpLocationConfig()
-            .map(config -> config.isEnabled() && config.isOnlineLookupEnabled())
+            .map(config -> config.isEnabled() && (config.isOfflineLookupEnabled() || (!offlineOnly && config.isOnlineLookupEnabled())))
             .defaultIfEmpty(false);
     }
 

@@ -6,6 +6,7 @@ import CommentNextCommentMeta from './CommentNextCommentMeta.svelte';
 import CommentNextContent from './CommentNextContent.svelte';
 import CommentNextHipAuthor from './CommentNextHipAuthor.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
+import CommentNextManage from './CommentNextManage.svelte';
 import CommentNextReactionButton from './CommentNextReactionButton.svelte';
 import CommentNextReplyComposer from './CommentNextReplyComposer.svelte';
 import CommentNextReplyItem from './CommentNextReplyItem.svelte';
@@ -22,6 +23,10 @@ import type {
   CommentNextUploadConfig,
 } from './services/config';
 import { hasAuthorIdentity } from './services/interaction-plus';
+import {
+  useCommentManager,
+  useWidgetSettings,
+} from './services/widget-context';
 import type {
   CommentNextBadgeConfig,
   CommentNextBadge as CommentNextBadgeModel,
@@ -30,7 +35,7 @@ import type {
   CommentNextPageInfo,
 } from './types/comment';
 import type { CommentNextEmotePack } from './types/emote';
-import { commentAnchor, getCommentAnchorHref } from './utils/comment-anchor';
+import { commentAnchor, nativeCommentLink } from './utils/comment-anchor';
 import {
   COMMENT_NEXT_UPVOTED_COMMENTS_KEY,
   hasRememberedUpvote,
@@ -39,6 +44,10 @@ import {
   rememberUpvoteCount,
 } from './utils/upvote';
 
+const settings = useWidgetSettings();
+const canManage = useCommentManager();
+// biome-ignore lint/style/useConst: Updated in the template via toggle and bind:open.
+let manageOpen = $state(false);
 const {
   baseUrl = '',
   comment,
@@ -52,6 +61,7 @@ const {
   demoData = false,
   replySize = 10,
   linkedReplyPage,
+  detailReply = '',
   showCommenterDevice = true,
   enableImageLightbox = true,
   aiConfig,
@@ -74,6 +84,7 @@ const {
   captchaConfig?: CommentNextSecurityConfig['captcha'];
   demoData?: boolean;
   replySize?: number;
+  detailReply?: string;
   linkedReplyPage?: CommentNextCommentPage;
   showCommenterDevice?: boolean;
   enableImageLightbox?: boolean;
@@ -103,6 +114,8 @@ let replyAuthors = $state<Record<string, string>>(
 );
 let repliesLoading = $state(false);
 let repliesError = $state('');
+// biome-ignore lint/style/useConst: Updated in the template.
+let allDetailReplies = $state(false);
 let repliesCollapsed = $state(false);
 let linkCopied = $state(false);
 let linkCopyTimer: number | undefined;
@@ -118,9 +131,11 @@ const shownReplies = $derived.by(() => {
   ];
 });
 const visibleReplies = $derived(
-  repliesCollapsed && !linkedReplyPage
-    ? shownReplies.slice(0, COLLAPSED_REPLY_LIMIT)
-    : shownReplies
+  detailReply && !allDetailReplies
+    ? shownReplies.filter((reply) => reply.id === detailReply)
+    : repliesCollapsed && !linkedReplyPage
+      ? shownReplies.slice(0, COLLAPSED_REPLY_LIMIT)
+      : shownReplies
 );
 const replyCount = $derived(
   replyPage?.total ??
@@ -189,13 +204,14 @@ async function handleAnchorClick(event: MouseEvent) {
     return;
   }
 
-  const href = getCommentAnchorHref('comment', comment.id);
+  const href = comment.permalink || nativeCommentLink(comment.id);
+  const url = new URL(href, location.href);
+  if (!['https:', 'http:'].includes(url.protocol)) return;
   event.preventDefault();
   try {
-    window.history.replaceState(null, '', href);
-    await navigator.clipboard.writeText(
-      new URL(href, window.location.href).href
-    );
+    if (url.origin === location.origin && url.pathname === location.pathname)
+      history.replaceState(history.state, '', url);
+    await navigator.clipboard.writeText(url.href);
     linkCopied = true;
     if (linkCopyTimer !== undefined) {
       window.clearTimeout(linkCopyTimer);
@@ -205,7 +221,8 @@ async function handleAnchorClick(event: MouseEvent) {
       linkCopyTimer = undefined;
     }, 1800);
   } catch {
-    window.location.hash = href;
+    if (url.origin === location.origin && url.pathname === location.pathname)
+      window.location.hash = url.hash;
   }
 }
 
@@ -471,6 +488,9 @@ async function loadReplies({
   </div>
 
   <div class="comment-next-comment-main">
+    {#if detailReply && !allDetailReplies}
+      <button type="button" onclick={() => { allDetailReplies = true; void reloadReplies(); }}>查看全部回复</button>
+    {/if}
     <header class="comment-next-comment-meta">
       {#if useHipAuthor && comment.author.identity}
         <span class="comment-next-comment-author-hip">
@@ -523,7 +543,7 @@ async function loadReplies({
         </span>
       {/if}
 
-      {#if comment.private}
+      {#if comment.private && settings()?.basic?.showPrivateCommentBadge !== false}
         <CommentNextTooltip text="只有评论者和管理员可见" align="start">
           <span class="comment-next-comment-state">
             <CommentNextIcon name="lock" size={12} />
@@ -589,7 +609,7 @@ async function loadReplies({
       <a
         class="comment-next-comment-anchor"
         class:comment-next-comment-anchor-copied={linkCopied}
-        href={getCommentAnchorHref('comment', comment.id)}
+        href={comment.permalink || nativeCommentLink(comment.id)}
         aria-label={linkCopied ? '已复制评论链接' : '复制并定位到此评论'}
         title={linkCopied ? '已复制链接' : '复制评论链接'}
         onclick={handleAnchorClick}
@@ -597,7 +617,21 @@ async function loadReplies({
         <CommentNextIcon name={linkCopied ? 'check' : 'link'} size={14} />
         <span>{linkCopied ? '已复制' : '链接'}</span>
       </a>
+      {#if canManage()}
+        <button
+          class="comment-next-comment-manage-trigger"
+          type="button"
+          aria-label="管理评论"
+          aria-expanded={manageOpen}
+          onclick={() => (manageOpen = !manageOpen)}
+        >
+          <CommentNextIcon name="sliders" size={14} />
+          <span>管理</span>
+        </button>
+      {/if}
     </footer>
+
+    <CommentNextManage {baseUrl} entry={comment} resource="comments" bind:open={manageOpen} />
 
     {#if replyComposerOpen && !quoteReply}
       <div class="comment-next-reply-composer-slot">
@@ -625,6 +659,7 @@ async function loadReplies({
       <div class="comment-next-replies" role="group" aria-label={`回复 ${comment.author.displayName}`}>
         {#each visibleReplies as reply (reply.id)}
           <CommentNextReplyItem
+                parentName={comment.id}
             {baseUrl}
             {reply}
             {badgeConfig}
@@ -677,7 +712,7 @@ async function loadReplies({
             </span>
             <span>正在加载回复</span>
           </div>
-        {:else if hasMoreReplies}
+        {:else if hasMoreReplies && (!detailReply || allDetailReplies)}
           <div class="comment-next-replies-message">
             <button type="button" onclick={loadRemainingReplies}>
               {visibleReplies.length ? `展开剩余 ${remainingReplyCount} 条回复` : `查看 ${remainingReplyCount} 条回复`}
@@ -819,14 +854,18 @@ async function loadReplies({
 
   @media (hover: hover) and (pointer: fine) {
     .comment-next-comment-anchor,
+    .comment-next-comment-manage-trigger,
     .comment-next-comment-actions :global(.comment-next-report-button) {
       opacity: 0.45;
     }
 
     .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-anchor,
+    .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-manage-trigger,
     .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions :global(.comment-next-report-button),
     .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-anchor,
+    .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-manage-trigger,
     .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions :global(.comment-next-report-button),
+    .comment-next-comment-manage-trigger[aria-expanded='true'],
     .comment-next-comment-anchor-copied {
       opacity: 1;
     }
