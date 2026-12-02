@@ -446,6 +446,36 @@ function highlightQuote(navigate: boolean) {
     overflow-wrap: anywhere;
   }
 
+  button.comment-next-reply-to {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.0625rem 0.3125rem;
+    margin-inline: -0.3125rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    font-family: inherit;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  button.comment-next-reply-to:hover {
+    background: var(--comment-next-control-hover-bg-color, #eef2f4);
+    color: var(--comment-next-text-color, #172033);
+  }
+
+  button.comment-next-reply-to:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  button.comment-next-reply-to:focus-visible {
+    outline: 2px solid var(--comment-next-focus-border-color, #3b82f6);
+    outline-offset: 1px;
+  }
+
   .comment-next-reply-state {
     --at-apply: inline-flex h-5 items-center gap-1 rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
     border-color: color-mix(in srgb, #d97706 28%, transparent);

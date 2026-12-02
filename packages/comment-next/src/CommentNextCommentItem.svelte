@@ -489,7 +489,13 @@ async function loadReplies({
 
   <div class="comment-next-comment-main">
     {#if detailReply && !allDetailReplies}
-      <button type="button" onclick={() => { allDetailReplies = true; void reloadReplies(); }}>查看全部回复</button>
+      <button
+        class="comment-next-detail-all-replies"
+        type="button"
+        onclick={() => { allDetailReplies = true; void reloadReplies(); }}
+      >
+        查看全部回复
+      </button>
     {/if}
     <header class="comment-next-comment-meta">
       {#if useHipAuthor && comment.author.identity}
@@ -775,6 +781,34 @@ async function loadReplies({
     --at-apply: min-w-0;
     box-sizing: border-box;
     max-width: 100%;
+  }
+
+  .comment-next-detail-all-replies {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-block-end: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #e3e9f0);
+    border-radius: 0.5rem;
+    background: var(--comment-next-pill-bg-color, #f1f5f9);
+    color: var(--comment-next-primary-color, #2563eb);
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .comment-next-detail-all-replies:hover {
+    border-color: color-mix(in srgb, var(--comment-next-primary-color, #2563eb) 28%, transparent);
+    background: var(--comment-next-control-hover-bg-color, #eef2f4);
+  }
+
+  .comment-next-detail-all-replies:focus-visible {
+    outline: 2px solid var(--comment-next-primary-color, #2563eb);
+    outline-offset: 1px;
   }
 
   .comment-next-comment-meta {
