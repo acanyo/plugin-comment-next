@@ -1,6 +1,6 @@
 package com.xhhao.comment.widget;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhhao.comment.utils.JsonUtils;
 import com.xhhao.comment.widget.ranking.CommentNextRankingConfig;
@@ -10,26 +10,31 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import run.halo.app.plugin.ReactiveSettingFetcher;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class SettingConfigGetterImpl implements SettingConfigGetter {
     private final ReactiveSettingFetcher settingFetcher;
-    private final ObjectMapper objectMapper = JsonUtils.createObjectMapper();
+    private final ObjectMapper objectMapper = JsonUtils.createObjectMapper()
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     @Override
     public Mono<BasicConfig> getBasicConfig() {
         return settingFetcher.fetch(BasicConfig.GROUP, BasicConfig.class)
-            .defaultIfEmpty(new BasicConfig());
+            .defaultIfEmpty(new BasicConfig())
+            .onErrorReturn(new BasicConfig());
     }
 
     @Override
     public Mono<AvatarServiceConfig> getAvatarServiceConfig() {
         return settingFetcher.fetch("avatar", AvatarServiceConfig.class)
-            .defaultIfEmpty(new AvatarServiceConfig());
+            .defaultIfEmpty(new AvatarServiceConfig())
+            .onErrorReturn(new AvatarServiceConfig());
     }
 
     @Override
@@ -59,13 +64,15 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
             SecurityConfig.GROUP,
             "emailRestriction",
             CommentNextEmailRestrictionConfig.class
-        ).defaultIfEmpty(new CommentNextEmailRestrictionConfig());
+        ).defaultIfEmpty(new CommentNextEmailRestrictionConfig())
+            .onErrorReturn(new CommentNextEmailRestrictionConfig());
     }
 
     @Override
     public Mono<BadgeConfig> getBadgeConfig() {
         return fetchNested(ReactionConfig.GROUP, "badge", BadgeConfig.class)
-            .defaultIfEmpty(BadgeConfig.empty());
+            .defaultIfEmpty(BadgeConfig.empty())
+            .onErrorReturn(BadgeConfig.empty());
     }
 
     @Override
@@ -74,7 +81,8 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
             ReactionConfig.GROUP,
             "ranking",
             CommentNextRankingConfig.class
-        ).defaultIfEmpty(new CommentNextRankingConfig());
+        ).defaultIfEmpty(new CommentNextRankingConfig())
+            .onErrorReturn(new CommentNextRankingConfig());
     }
 
     @Override
@@ -90,25 +98,29 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
     @Override
     public Mono<UploadConfig> getUploadConfig() {
         return settingFetcher.fetch(UploadConfig.GROUP, UploadConfig.class)
-            .defaultIfEmpty(UploadConfig.empty());
+            .defaultIfEmpty(UploadConfig.empty())
+            .onErrorReturn(UploadConfig.empty());
     }
 
     @Override
     public Mono<EmoteConfig> getEmoteConfig() {
         return fetchNested(UploadConfig.GROUP, "emote", EmoteConfig.class)
-            .defaultIfEmpty(EmoteConfig.empty());
+            .defaultIfEmpty(EmoteConfig.empty())
+            .onErrorReturn(EmoteConfig.empty());
     }
 
     @Override
     public Mono<ReactionConfig> getReactionConfig() {
         return settingFetcher.fetch(ReactionConfig.GROUP, ReactionConfig.class)
-            .defaultIfEmpty(ReactionConfig.empty());
+            .defaultIfEmpty(ReactionConfig.empty())
+            .onErrorReturn(ReactionConfig.empty());
     }
 
     @Override
     public Mono<ReportConfig> getReportConfig() {
         return fetchNested(SecurityConfig.GROUP, "report", ReportConfig.class)
-            .defaultIfEmpty(ReportConfig.empty());
+            .defaultIfEmpty(ReportConfig.empty())
+            .onErrorReturn(ReportConfig.empty());
     }
 
     @Override
@@ -169,16 +181,21 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
     }
 
     private <T> Mono<T> fetchNested(String parentGroup, String childField, Class<T> type) {
-        return settingFetcher.fetch(parentGroup, JsonNode.class)
-            .mapNotNull(parentNode -> {
+        return settingFetcher.getSettingValue(parentGroup)
+            .flatMap(parentNode -> {
                 if (parentNode == null || !parentNode.isObject()) {
-                    return null;
+                    return Mono.empty();
                 }
                 var childNode = parentNode.get(childField);
                 if (childNode == null || !childNode.isObject()) {
-                    return null;
+                    return Mono.empty();
                 }
-                return objectMapper.convertValue(childNode, type);
+                try {
+                    return Mono.just(objectMapper.readValue(childNode.toString(), type));
+                } catch (Exception e) {
+                    log.warn("Failed to parse nested setting '{}.{}': {}", parentGroup, childField, e.getMessage());
+                    return Mono.empty();
+                }
             });
     }
 
