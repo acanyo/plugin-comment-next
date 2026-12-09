@@ -43,6 +43,7 @@ dependencies {
     implementation platform('run.halo.tools.platform:plugin:2.27.0')
     compileOnly 'run.halo.app:api'
     compileOnly 'run.halo.aifoundation:api:1.0.0-SNAPSHOT'
+    compileOnly 'run.halo.contentsafety:api:1.0.0'
     compileOnly 'run.halo.mcpserver:api:1.3.0'
     compileOnly 'com.github.Tim0x0:halo-plugin-interaction-plus:1.0.0'
     implementation 'org.altcha:altcha:2.0.2'
@@ -53,6 +54,7 @@ dependencies {
 
     testImplementation 'run.halo.app:api'
     testImplementation 'run.halo.aifoundation:api:1.0.0-SNAPSHOT'
+    testImplementation 'run.halo.contentsafety:api:1.0.0'
     testImplementation 'run.halo.mcpserver:api:1.3.0'
     testImplementation 'com.github.Tim0x0:halo-plugin-interaction-plus:1.0.0'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

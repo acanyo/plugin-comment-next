@@ -1,9 +1,60 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchCommentPage, fetchReplyPage } from './comments';
+import {
+  CommentNextCommentError,
+  createComment,
+  createReply,
+  fetchCommentPage,
+  fetchReplyPage,
+  getCommentSubmitErrorMessage,
+} from './comments';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('content safety responses from Halo', () => {
+  const post = {
+    group: 'content.halo.run',
+    kind: 'Post',
+    version: 'v1alpha1',
+    name: 'post',
+    content: '评论',
+  };
+  it.each([
+    [
+      422,
+      '内容无法提交，请修改后重试。',
+      'r1',
+      '内容无法提交，请修改后重试。（检测记录编号：r1）',
+    ],
+    [
+      503,
+      '服务暂时不可用，请稍后重试。',
+      'r2',
+      '服务暂时不可用，请稍后重试。（检测记录编号：r2）',
+    ],
+    [429, '提交过于频繁，请稍后重试。', '', '提交过于频繁，请稍后重试。'],
+  ] as const)(
+    'preserves the public message on HTTP %i for comments and replies',
+    async (status, title, recordId, message) => {
+      const fetch = vi.fn(async () =>
+        Response.json({ status, title, code: 'TEST', recordId }, { status })
+      );
+      vi.stubGlobal('fetch', fetch);
+      for (const submit of [
+        () => createComment(post),
+        () => createReply({ commentName: 'parent', content: '回复' }),
+      ]) {
+        const error = await submit().catch((cause: unknown) => cause);
+        expect(error).toBeInstanceOf(CommentNextCommentError);
+        expect(
+          getCommentSubmitErrorMessage(error as CommentNextCommentError)
+        ).toBe(message);
+      }
+      expect(fetch.mock.calls).toHaveLength(2);
+    }
+  );
+});
 
 describe('separate pinned comment response', () => {
   it('adapts pinned content and replies without mixing them into normal pagination', async () => {

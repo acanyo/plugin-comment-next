@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,8 @@ class CommentNextAiReplyRecordService {
     private final CommentNextAiAssistantProfileResolver assistantProfileResolver;
 
     private final ObjectProvider<CommentNextAiService> aiServiceProvider;
+
+    private final Optional<AiReplyContentCheck> contentCheck;
 
     private record ReplyGenerationOptions(String style, int candidateCount) {
     }
@@ -655,7 +658,8 @@ class CommentNextAiReplyRecordService {
         reply.setKind(Reply.KIND);
 
         var spec = new Reply.ReplySpec();
-        var normalizedContent = toCommentHtml(sourceSpec.getReplyContent());
+        var text = sourceSpec.getReplyContent().strip();
+        var normalizedContent = HtmlUtils.htmlEscape(text).replace("\n", "<br>");
         spec.setCommentName(sourceSpec.getCommentName());
         spec.setQuoteReply(sourceSpec.getQuoteReplyName());
         spec.setRaw(normalizedContent);
@@ -669,7 +673,9 @@ class CommentNextAiReplyRecordService {
         spec.setPriority(0);
         spec.setTop(false);
         reply.setSpec(spec);
-        return client.create(reply);
+        return contentCheck.map(check -> check.inspect(record.getMetadata().getName(), text))
+            .orElseGet(Mono::empty)
+            .then(Mono.defer(() -> client.create(reply)));
     }
 
     private Mono<CommentNextAiReplyRecord> markPublished(String recordName, String replyName) {
@@ -815,12 +821,6 @@ class CommentNextAiReplyRecordService {
             .reduce((left, right) -> left + "\n" + right)
             .orElse("")
             .strip();
-    }
-
-    private String toCommentHtml(String value) {
-        var text = StringUtils.hasText(value) ? value.strip() : "";
-        return HtmlUtils.htmlEscape(text)
-            .replace("\n", "<br>");
     }
 
     private String recordName(String triggerType, String targetType, String targetName) {

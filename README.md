@@ -55,6 +55,7 @@ UI 部分基于 Svelte Web Component 构建，由插件自动注入到 Halo 主�
 
 ## 可选依赖
 
+- 安装并启用官方「内容安全」1.x 后，在「内容安全 → 保护配置 → 检测场景」开启「评论与回复提交及修改」，选好文字或图片检测服务并启用保护。普通评论、回复和正文编辑沿用 Halo 的提交前检测。AI 自动回复、@助手回复和后台选定发布的 AI 回复也在写入前按同一场景检查最终文本。检测未通过时可在「内容安全」中查看记录。[官方配置说明](https://www.halo.run/store/apps/app-q81x2ixx)
 - AI 相关功能依赖 [Halo AI Foundation](https://www.halo.run/store/apps/app-acslk9nu)。未安装或未启用时，普通评论、上传、验证码、举报、黑灰名单等功能不受影响。
 - Lottie 表情依赖 [Lottie 动画插件](https://github.com/SwaggyMacro/plugin-lottie)。未安装或未启用时，普通 Emoji 与图片表情不受影响；动画素材的授权由站点管理员自行确认。
 - GeeTest、Cap、ImgBB 需要站长自行准备对应服务或密钥。

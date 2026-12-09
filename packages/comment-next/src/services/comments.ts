@@ -11,6 +11,13 @@ import type {
 } from '../types/comment';
 import type { CommentNextSnippetAnchor } from '../types/snippet';
 import { sanitizeCommentSubmitHtml } from '../utils/html';
+import {
+  contentSafetyMessage,
+  type HaloProblemDetail,
+  hasChineseText,
+  readProblemDetail,
+  resolveApiUrl,
+} from './api';
 import type { CommentNextCaptchaType } from './captcha';
 import { getCaptchaCodeHeader, isCaptchaRequired } from './captcha';
 
@@ -119,11 +126,7 @@ interface HaloReplyRequest {
   };
 }
 
-interface HaloProblemDetail {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
+interface CommentProblemDetail extends HaloProblemDetail {
   captcha?: string;
   captchaType?: CommentNextCaptchaType;
 }
@@ -198,6 +201,7 @@ export class CommentNextCommentError extends Error {
   type?: string;
   title?: string;
   detail?: string;
+  safetyMessage?: string;
   captchaRequired: boolean;
   captchaImage?: string;
   captchaType?: CommentNextCaptchaType;
@@ -207,6 +211,7 @@ export class CommentNextCommentError extends Error {
     type,
     title,
     detail,
+    safetyMessage,
     captchaRequired,
     captchaImage,
     captchaType,
@@ -215,6 +220,7 @@ export class CommentNextCommentError extends Error {
     type?: string;
     title?: string;
     detail?: string;
+    safetyMessage?: string;
     captchaRequired?: boolean;
     captchaImage?: string;
     captchaType?: CommentNextCaptchaType;
@@ -225,6 +231,7 @@ export class CommentNextCommentError extends Error {
     this.type = type;
     this.title = title;
     this.detail = detail;
+    this.safetyMessage = safetyMessage;
     this.captchaRequired = Boolean(captchaRequired);
     this.captchaImage = captchaImage;
     this.captchaType = captchaType;
@@ -234,6 +241,8 @@ export class CommentNextCommentError extends Error {
 export function getCommentSubmitErrorMessage(
   error: CommentNextCommentError
 ): string {
+  if (error.safetyMessage) return error.safetyMessage;
+
   const type = error.type ?? '';
   const title = error.title?.trim() ?? '';
   const detail = error.detail?.trim() ?? '';
@@ -407,17 +416,7 @@ export async function createComment(
   );
 
   if (!response.ok) {
-    const problem = await readProblemDetail(response);
-
-    throw new CommentNextCommentError({
-      status: response.status,
-      type: problem?.type,
-      title: problem?.title,
-      detail: problem?.detail,
-      captchaRequired: isCaptchaRequired(response),
-      captchaImage: problem?.captcha,
-      captchaType: problem?.captchaType,
-    });
+    throw await commentSubmitError(response);
   }
 
   return adaptHaloComment((await response.json()) as HaloComment);
@@ -488,17 +487,7 @@ export async function createReply(
   );
 
   if (!response.ok) {
-    const problem = await readProblemDetail(response);
-
-    throw new CommentNextCommentError({
-      status: response.status,
-      type: problem?.type,
-      title: problem?.title,
-      detail: problem?.detail,
-      captchaRequired: isCaptchaRequired(response),
-      captchaImage: problem?.captcha,
-      captchaType: problem?.captchaType,
-    });
+    throw await commentSubmitError(response);
   }
 
   return adaptHaloComment((await response.json()) as HaloComment);
@@ -562,32 +551,17 @@ function createReplyRequest(options: CreateReplyOptions): HaloReplyRequest {
   return request;
 }
 
-async function readProblemDetail(
+async function commentSubmitError(
   response: Response
-): Promise<HaloProblemDetail | undefined> {
-  const contentType = response.headers.get('content-type') ?? '';
-
-  if (!contentType.includes('json')) {
-    return undefined;
-  }
-
-  try {
-    return (await response.json()) as HaloProblemDetail;
-  } catch {
-    return undefined;
-  }
-}
-
-function resolveApiUrl(baseUrl = '', endpoint: string): string {
-  if (!baseUrl) {
-    return endpoint;
-  }
-
-  return `${baseUrl.replace(/\/$/, '')}${endpoint}`;
-}
-
-function hasChineseText(value: string): boolean {
-  return /[\u3400-\u9fff]/.test(value);
+): Promise<CommentNextCommentError> {
+  const problem = await readProblemDetail<CommentProblemDetail>(response);
+  return new CommentNextCommentError({
+    ...problem,
+    status: response.status,
+    safetyMessage: contentSafetyMessage(response.status, problem),
+    captchaRequired: isCaptchaRequired(response),
+    captchaImage: problem?.captcha,
+  });
 }
 
 function adaptHaloCommentPage(

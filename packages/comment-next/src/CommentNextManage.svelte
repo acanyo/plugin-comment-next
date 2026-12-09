@@ -3,7 +3,11 @@ import { tick } from 'svelte';
 // biome-ignore lint/style/useImportType: Used as a Svelte component in the template.
 import CommentNextEditor from './CommentNextEditor.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
-import { resolveApiUrl } from './services/api';
+import {
+  contentSafetyMessage,
+  readProblemDetail,
+  resolveApiUrl,
+} from './services/api';
 import {
   useCommentManager,
   useWidgetSettings,
@@ -134,6 +138,13 @@ async function run(
       });
     }
     if (!response.ok) {
+      if (action === 'save') {
+        const message = contentSafetyMessage(
+          response.status,
+          await readProblemDetail(response)
+        );
+        if (message) throw Error(message);
+      }
       throw Error(
         response.status === 409
           ? '内容已更新，请复制草稿后重新打开编辑。'
