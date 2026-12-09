@@ -204,16 +204,23 @@ function applyOptimisticReaction(reaction: string) {
   }
 
   .comment-next-reaction-items {
-    --at-apply: flex w-full max-w-full items-end justify-center gap-3 overflow-x-auto pb-1;
+    --at-apply: flex w-full max-w-full items-end gap-3 overflow-x-auto px-2 pb-1;
     box-sizing: border-box;
     min-width: 0;
-    padding-inline: 0.25rem 0.5rem;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
 
   .comment-next-reaction-items::-webkit-scrollbar {
     display: none;
+  }
+
+  .comment-next-reaction-items > :first-child {
+    margin-inline-start: auto;
+  }
+
+  .comment-next-reaction-items > :last-child {
+    margin-inline-end: auto;
   }
 
   .comment-next-reaction-items button {
@@ -269,13 +276,11 @@ function applyOptimisticReaction(reaction: string) {
 
   @media (max-width: 640px) {
     .comment-next-reaction-bar {
-      --at-apply: max-w-full items-start px-0 text-left;
+      --at-apply: max-w-full px-0;
     }
 
     .comment-next-reaction-items {
-      --at-apply: justify-start;
       gap: 0.375rem;
-      padding-inline: 0.125rem 0.5rem;
     }
 
     .comment-next-reaction-items button {
@@ -286,13 +291,11 @@ function applyOptimisticReaction(reaction: string) {
 
   @container comment-next-thread (max-width: 36rem) {
     .comment-next-reaction-bar {
-      --at-apply: max-w-full items-start px-0 text-left;
+      --at-apply: max-w-full px-0;
     }
 
     .comment-next-reaction-items {
-      --at-apply: justify-start;
       gap: 0.375rem;
-      padding-inline: 0.125rem 0.5rem;
     }
 
     .comment-next-reaction-items button {
