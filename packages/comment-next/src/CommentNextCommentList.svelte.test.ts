@@ -1,4 +1,4 @@
-import { mount, unmount } from 'svelte';
+import { type ComponentProps, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CommentNextCommentList from './CommentNextCommentList.svelte';
 import { fetchCommentPage, fetchReplyPage } from './services/comments';
@@ -38,7 +38,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-function render(hash: string) {
+function render(
+  hash: string,
+  props: ComponentProps<typeof CommentNextCommentList> = {}
+) {
   window.history.replaceState(null, '', hash);
   component = mount(CommentNextCommentList, {
     target: document.body,
@@ -48,6 +51,7 @@ function render(hash: string) {
       name: 'article',
       withReplies: false,
       pageSize: 2,
+      ...props,
     },
   });
 }
@@ -70,6 +74,22 @@ function page(
     items,
   };
 }
+
+describe('comment reactions', () => {
+  it('enables reactions for an authenticated session when the theme omits its login attribute', async () => {
+    vi.mocked(fetchCommentPage).mockResolvedValueOnce(page(1, [item('root')]));
+    locate.mockResolvedValueOnce(Response.json({ canReact: true, items: [] }));
+    render('', { reactionConfig: { enabled: true, allowAnonymous: false } });
+
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector<HTMLButtonElement>(
+          'button[aria-label="表情回应"]'
+        )?.disabled
+      ).toBe(false)
+    );
+  });
+});
 
 describe('comment links', () => {
   it('opens a Halo reply link directly and returns to the page in the URL', async () => {

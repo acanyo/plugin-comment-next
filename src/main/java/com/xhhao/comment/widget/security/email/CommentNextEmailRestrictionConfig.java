@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import lombok.Data;
 
@@ -22,9 +23,14 @@ public class CommentNextEmailRestrictionConfig {
     private boolean blockExampleEmails = true;
     private boolean protectAdminEmails = true;
     private List<BlockedEmail> blockedEmails = new ArrayList<>();
+    private List<BlockedDomain> blockedDomains = new ArrayList<>();
 
     public void setBlockedEmails(List<BlockedEmail> blockedEmails) {
         this.blockedEmails = blockedEmails == null ? new ArrayList<>() : blockedEmails;
+    }
+
+    public void setBlockedDomains(List<BlockedDomain> blockedDomains) {
+        this.blockedDomains = blockedDomains == null ? new ArrayList<>() : blockedDomains;
     }
 
     boolean blocks(String normalizedEmail) {
@@ -32,13 +38,16 @@ public class CommentNextEmailRestrictionConfig {
             .anyMatch(item -> normalize(item.email()).equals(normalizedEmail))) {
             return true;
         }
-        if (!blockExampleEmails) {
-            return false;
-        }
         var at = normalizedEmail.lastIndexOf('@');
         var domain = at < 0 ? "" : normalizedEmail.substring(at + 1);
-        return EXAMPLE_DOMAINS.stream().anyMatch(example ->
-            domain.equals(example) || domain.endsWith("." + example));
+        return (blockExampleEmails && EXAMPLE_DOMAINS.stream().anyMatch(rule -> matchesDomain(domain, rule)))
+            || blockedDomains.stream().filter(Objects::nonNull)
+                .map(item -> normalize(item.domain()))
+                .anyMatch(rule -> matchesDomain(domain, rule));
+    }
+
+    private static boolean matchesDomain(String domain, String rule) {
+        return !rule.isEmpty() && (domain.equals(rule) || domain.endsWith("." + rule));
     }
 
     static String normalize(String value) {
@@ -46,5 +55,8 @@ public class CommentNextEmailRestrictionConfig {
     }
 
     public record BlockedEmail(String email) {
+    }
+
+    public record BlockedDomain(String domain) {
     }
 }

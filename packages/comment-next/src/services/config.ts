@@ -51,6 +51,7 @@ export interface CommentNextAiConfig {
   enabled?: boolean;
   allowAnonymous?: boolean;
   mentionAutoReplyEnabled?: boolean;
+  showWritingButton?: boolean;
   assistantName?: string;
   assistantUserName?: string;
   assistantDisplayName?: string;

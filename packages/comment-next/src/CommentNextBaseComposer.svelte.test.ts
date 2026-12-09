@@ -60,6 +60,26 @@ afterEach(async () => {
 });
 
 describe('AI writing across editor changes', () => {
+  it('can hide the writing button and still insert an assistant mention', async () => {
+    await remount({
+      loggedIn: true,
+      aiConfig: {
+        enabled: true,
+        foundationAvailable: true,
+        showWritingButton: false,
+        mentionAutoReplyEnabled: true,
+      },
+    });
+    expect(document.querySelector('[aria-label="AI 评论"]')).toBeNull();
+    document
+      .querySelector<HTMLButtonElement>('[data-comment-next-tool="at"]')
+      ?.click();
+    await tick();
+    document.querySelector<HTMLButtonElement>('[role="option"]')?.click();
+    await tick();
+    expect(editor().textContent).toContain('@评论助手');
+  });
+
   it('shows loading and results again after accepting and submitting comments', async () => {
     await generateSuggestion();
     editor().click();

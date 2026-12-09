@@ -8,6 +8,7 @@ public record CommentNextReactionSummary(
     String prompt,
     boolean enabled,
     boolean allowAnonymous,
+    boolean canReact,
     List<CommentNextReactionItem> items
 ) {
 

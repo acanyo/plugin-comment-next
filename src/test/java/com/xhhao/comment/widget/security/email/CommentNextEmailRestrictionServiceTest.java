@@ -68,6 +68,17 @@ class CommentNextEmailRestrictionServiceTest {
     }
 
     @Test
+    void customDomainsBlockAddressesAndSubdomainsIndependentlyOfExampleDomains() {
+        config.setBlockExampleEmails(false);
+        config.setBlockedDomains(List.of(new CommentNextEmailRestrictionConfig.BlockedDomain(" Mail.COM ")));
+        assertRejected("one@mail.com");
+        assertRejected("Two@Nested.Sub.Mail.Com");
+        service.validate("one@othermail.com", config).block();
+        service.validate("one@mail.com.other.org", config).block();
+        service.validate("one@example.com", config).block();
+    }
+
+    @Test
     void protectsSuperAdministratorCurrentEmailAndReflectsChangesWithoutAStaleCache() {
         var admin = user("owner", " Owner@Mail.com ");
         when(client.listAll(eq(User.class), any(ListOptions.class), any(Sort.class)))
@@ -155,8 +166,10 @@ class CommentNextEmailRestrictionServiceTest {
         assertThat(defaults.isBlockExampleEmails()).isTrue();
         assertThat(defaults.isProtectAdminEmails()).isTrue();
         assertThat(defaults.getBlockedEmails()).isEmpty();
-        var withNull = mapper.readValue("{\"blockedEmails\":null}", CommentNextEmailRestrictionConfig.class);
+        assertThat(defaults.getBlockedDomains()).isEmpty();
+        var withNull = mapper.readValue("{\"blockedEmails\":null,\"blockedDomains\":null}", CommentNextEmailRestrictionConfig.class);
         assertThat(withNull.getBlockedEmails()).isEmpty();
+        assertThat(withNull.getBlockedDomains()).isEmpty();
     }
 
     private void assertRejected(String email) {

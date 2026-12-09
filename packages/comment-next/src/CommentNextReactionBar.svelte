@@ -44,7 +44,7 @@ const enabled = $derived(
   )
 );
 const allowAnonymous = $derived(config?.allowAnonymous !== false);
-const canReact = $derived(loggedIn || allowAnonymous);
+const canReact = $derived(summary?.canReact ?? (loggedIn || allowAnonymous));
 const prompt = $derived(
   summary?.prompt || config?.subjectPrompt || '你认为这篇文章怎么样？'
 );

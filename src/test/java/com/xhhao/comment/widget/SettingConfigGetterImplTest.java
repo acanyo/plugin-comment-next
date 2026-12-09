@@ -36,11 +36,11 @@ class SettingConfigGetterImplTest {
                 """,
             "security", """
                 {"captcha":{"anonymousCommentCaptcha":true},
-                 "emailRestriction":{"enabled":true,"blockExampleEmails":false},
+                 "emailRestriction":{"enabled":true,"blockExampleEmails":false,"blockedDomains":[{"domain":"mail.com"}]},
                  "report":{"enabled":true,"autoPendingThreshold":5}}
                 """,
             "ai", """
-                {"enabled":true,
+                {"enabled":true,"mention":{"mentionAutoReplyEnabled":true,"replySignature":"助手签名"},
                  "aiAutoReply":{"enabled":true,"publishMode":"AUTO"},
                  "aiReview":{"enabled":true,"confidenceThreshold":0.85}}
                 """,
@@ -65,8 +65,7 @@ class SettingConfigGetterImplTest {
 
             @Override
             public Mono<JsonNode> getSettingValue(String group) {
-                var raw = data.get(group);
-                return raw == null ? Mono.empty() : Mono.fromCallable(() -> jackson3.readTree(raw));
+                throw new AssertionError("A host Jackson node must not cross plugin class loaders");
             }
 
             @Override
@@ -95,8 +94,11 @@ class SettingConfigGetterImplTest {
         assertThat(getter.getRankingConfig().block().getExcludedUsers()).hasSize(1);
         assertThat(getter.getSecurityConfig().block().getCaptcha().isAnonymousCommentCaptcha()).isTrue();
         assertThat(getter.getEmailRestrictionConfig().block().isBlockExampleEmails()).isFalse();
+        assertThat(getter.getEmailRestrictionConfig().block().getBlockedDomains())
+            .singleElement().satisfies(entry -> assertThat(entry.domain()).isEqualTo("mail.com"));
         assertThat(getter.getReportConfig().block().getAutoPendingThreshold()).isEqualTo(5);
         assertThat(getter.getAiConfig().block().isEnabled()).isTrue();
+        assertThat(getter.getAiConfig().block().getMention().getReplySignature()).isEqualTo("助手签名");
         assertThat(getter.getAiAutoReplyConfig().block().getAutoReply().getEnabled()).isTrue();
         assertThat(getter.getAiModerationConfig().block().getReview().getAutoReviewEnabled()).isTrue();
     }

@@ -104,6 +104,7 @@ public class ConfigEndpoint implements CustomEndpoint {
     private static final String ASSISTANT_MENTION_NAME = "assistantMentionName";
 
     private static final String BUTTON_LABEL = "buttonLabel";
+    private static final String SHOW_WRITING_BUTTON = "showWritingButton";
 
     private static final String LANGUAGE_MODEL_NAME = "languageModelName";
 
@@ -333,6 +334,7 @@ public class ConfigEndpoint implements CustomEndpoint {
         copyIfPresent(assistantNode, aiNode, ASSISTANT_NAME);
         copyIfPresent(assistantNode, aiNode, ASSISTANT_USER_NAME);
         copyIfPresent(assistantNode, aiNode, BUTTON_LABEL);
+        copyIfPresent(assistantNode, aiNode, SHOW_WRITING_BUTTON);
         copyIfPresent(mentionNode, aiNode, MENTION_AUTO_REPLY_ENABLED);
         copyIfPresent(modelNode, aiNode, ALLOW_ANONYMOUS);
         copyIfPresent(modelNode, aiNode, LANGUAGE_MODEL_NAME);
@@ -414,6 +416,9 @@ public class ConfigEndpoint implements CustomEndpoint {
         }
         if (!aiNode.has(MENTION_AUTO_REPLY_ENABLED)) {
             aiNode.put(MENTION_AUTO_REPLY_ENABLED, false);
+        }
+        if (!aiNode.has(SHOW_WRITING_BUTTON)) {
+            aiNode.put(SHOW_WRITING_BUTTON, true);
         }
         putTextIfBlank(aiNode, ASSISTANT_NAME, SettingConfigGetter.AiConfig.DEFAULT_ASSISTANT_NAME);
         putTextIfBlank(aiNode, BUTTON_LABEL, SettingConfigGetter.AiConfig.DEFAULT_BUTTON_LABEL);

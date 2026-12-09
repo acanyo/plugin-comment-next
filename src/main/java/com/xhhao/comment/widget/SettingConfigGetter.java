@@ -931,6 +931,7 @@ public interface SettingConfigGetter {
         private String assistantName;
         private String assistantUserName;
         private String buttonLabel;
+        private boolean showWritingButton = true;
 
         public static AiAssistantConfig empty() {
             return new AiAssistantConfig();
@@ -940,6 +941,7 @@ public interface SettingConfigGetter {
     @Data
     class AiMentionConfig {
         private Boolean mentionAutoReplyEnabled;
+        private String replySignature;
 
         public static AiMentionConfig empty() {
             return new AiMentionConfig();

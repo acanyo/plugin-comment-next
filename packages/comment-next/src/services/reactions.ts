@@ -21,6 +21,7 @@ export interface CommentNextReactionSummary {
   prompt: string;
   enabled: boolean;
   allowAnonymous: boolean;
+  canReact?: boolean;
   items: CommentNextReactionItem[];
 }
 

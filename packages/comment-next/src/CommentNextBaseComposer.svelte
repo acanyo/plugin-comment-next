@@ -348,9 +348,19 @@ const resolvedSubmitLabel = $derived(
 );
 const imageUploadEnabled = $derived(resolveImageUploadEnabled());
 const imageAccept = 'image/*';
-const aiWritingEnabled = $derived(showAi && resolveAiWritingEnabled());
+const aiAvailable = $derived(
+  Boolean(
+    showAi &&
+      aiConfig?.enabled &&
+      aiConfig.foundationAvailable &&
+      (isLoggedIn || aiConfig.allowAnonymous)
+  )
+);
+const aiWritingEnabled = $derived(
+  aiAvailable && aiConfig?.showWritingButton !== false
+);
 const aiMentionEnabled = $derived(
-  aiWritingEnabled && Boolean(aiConfig?.mentionAutoReplyEnabled)
+  Boolean(aiAvailable && aiConfig?.mentionAutoReplyEnabled)
 );
 const resolvedAiLabel = $derived(
   aiConfig?.buttonLabel?.trim() === 'AI 助手'
@@ -1590,18 +1600,6 @@ const hasComposerContent = $derived(
     /<(?:img|halo-lottie)\b/i.test(editorHtml) ||
     Boolean(snippetQuote)
 );
-
-function resolveAiWritingEnabled(): boolean {
-  if (!aiConfig?.enabled) {
-    return false;
-  }
-
-  if (!aiConfig.foundationAvailable) {
-    return false;
-  }
-
-  return isLoggedIn || Boolean(aiConfig.allowAnonymous);
-}
 
 function resolveImageUploadEnabled(): boolean {
   if (!allowImages) {

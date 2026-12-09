@@ -50,7 +50,7 @@ const targetEnabled = $derived(
 );
 const enabled = $derived(Boolean(config?.enabled && targetEnabled && name));
 const allowAnonymous = $derived(config?.allowAnonymous !== false);
-const canReact = $derived(loggedIn || allowAnonymous);
+const canReact = $derived(summary?.canReact ?? (loggedIn || allowAnonymous));
 const items = $derived(
   summary?.items?.length ? summary.items : configuredItems
 );

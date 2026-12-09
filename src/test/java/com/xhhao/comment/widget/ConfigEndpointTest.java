@@ -62,7 +62,8 @@ class ConfigEndpointTest {
                  "report":{"enabled":true,"commentEnabled":true}}
                 """,
             "ai", """
-                {"assistant":{"assistantUserName":"bot"},
+                {"assistant":{"assistantUserName":"bot","showWritingButton":false},
+                 "mention":{"mentionAutoReplyEnabled":true,"replySignature":"签名"},
                  "aiAutoReply":{"enabled":true},
                  "aiReview":{"enabled":true}}
                 """
@@ -127,6 +128,9 @@ class ConfigEndpointTest {
             .jsonPath("$.emailRestriction").doesNotExist()
             .jsonPath("$.ai.aiAutoReply").doesNotExist()
             .jsonPath("$.ai.aiReview").doesNotExist()
+            .jsonPath("$.ai.showWritingButton").isEqualTo(false)
+            .jsonPath("$.ai.mentionAutoReplyEnabled").isEqualTo(true)
+            .jsonPath("$.ai.mention").doesNotExist()
             .jsonPath("$.ai.assistantDisplayName").isEqualTo("拾光 bot")
             .jsonPath("$.ai.assistantMentionName").isEqualTo("@拾光 bot")
             .jsonPath("$.ai.assistantAvatar").isEqualTo("/upload/bot.png");

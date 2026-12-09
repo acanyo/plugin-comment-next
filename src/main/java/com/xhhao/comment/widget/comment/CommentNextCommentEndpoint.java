@@ -91,12 +91,12 @@ public class CommentNextCommentEndpoint implements CustomEndpoint {
 
     private Mono<ServerResponse> subjectReactionSummary(ServerRequest request) {
         return reactionService.subjectSummary(reactionRequestFromQuery(request), anonymousId(request))
-            .flatMap(summary -> ServerResponse.ok().bodyValue(summary));
+            .flatMap(summary -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(summary));
     }
 
     private Mono<ServerResponse> reactionSummary(ServerRequest request) {
         return reactionService.summary(reactionRequestFromQuery(request), anonymousId(request))
-            .flatMap(summary -> ServerResponse.ok().bodyValue(summary));
+            .flatMap(summary -> ServerResponse.ok().cacheControl(CacheControl.noStore()).bodyValue(summary));
     }
 
     private Mono<ServerResponse> toggleSubjectReaction(ServerRequest request) {

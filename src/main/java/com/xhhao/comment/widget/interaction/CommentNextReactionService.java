@@ -82,7 +82,7 @@ public class CommentNextReactionService {
                         return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Unsupported reaction."));
                     }
-                    if (!config.isAllowAnonymous() && identity.anonymous()) {
+                    if (!identity.canReact(config)) {
                         return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN,
                             "Anonymous reactions are not allowed."));
                     }
@@ -164,6 +164,7 @@ public class CommentNextReactionService {
                     config.getSubjectPrompt(),
                     enabled,
                     config.isAllowAnonymous(),
+                    enabled && identity.canReact(config),
                     items
                 );
             });
@@ -402,8 +403,8 @@ public class CommentNextReactionService {
     }
 
     private record ReactionIdentity(CommentNextReaction.IdentityType type, String hash) {
-        boolean anonymous() {
-            return type == CommentNextReaction.IdentityType.ANONYMOUS;
+        boolean canReact(SettingConfigGetter.ReactionConfig config) {
+            return config.isAllowAnonymous() || type == CommentNextReaction.IdentityType.USER;
         }
 
         boolean matches(String otherHash) {

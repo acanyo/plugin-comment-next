@@ -592,6 +592,7 @@ spec:
             blockExampleEmails: true
             protectAdminEmails: true
             blockedEmails: []
+            blockedDomains: []
           children:
             - $formkit: switch
               label: 启用匿名评论邮箱限制
@@ -627,6 +628,22 @@ spec:
                   label: 邮箱
                   name: email
                   validation: required|email
+            - $formkit: array
+              if: "$get(emailRestrictionEnabled).value === true"
+              label: 禁止匿名评论的邮箱域名
+              name: blockedDomains
+              value: []
+              addLabel: 添加禁止域名
+              help: 填写域名，例如 mail.com。该域名及其子域名下的所有邮箱都会被拦截，忽略大小写。
+              itemLabels:
+                - type: text
+                  label: $value.domain
+              children:
+                - $formkit: text
+                  label: 邮箱域名
+                  name: domain
+                  placeholder: mail.com
+                  validation: required
         - $formkit: group
           name: report
           label: 举报设置
@@ -1225,7 +1242,7 @@ spec:
       label: AI 助手
       formSchema:
         - $formkit: switch
-          label: 启用 AI 写作助手
+          label: 启用 AI 写作与 @ 助手
           name: enabled
           id: aiEnabled
           key: aiEnabled
@@ -1238,6 +1255,7 @@ spec:
           value:
             assistantName: "评论助手"
             assistantUserName: ""
+            showWritingButton: true
             buttonLabel: "AI 评论"
           children:
             - $formkit: text
@@ -1253,6 +1271,11 @@ spec:
               clearable: true
               placeholder: 选择一个 Halo 用户
               help: 选择后，前台 @ 提及会使用该用户昵称，例如 @林间助手；建议为 AI 助手单独创建一个用户，方便头像、昵称和后续权限隔离。
+            - $formkit: switch
+              label: 显示 AI 写作按钮
+              name: showWritingButton
+              value: true
+              help: 关闭后隐藏评论框的 AI 写作入口，仍可通过下方的「允许 @AI 自动回复」启用提及助手。
             - $formkit: text
               label: AI 按钮名称
               name: buttonLabel
@@ -1265,6 +1288,7 @@ spec:
           label: "@ 自动回复"
           value:
             mentionAutoReplyEnabled: false
+            replySignature: ""
           children:
             - $formkit: switch
               label: 允许 @AI 自动回复
@@ -1273,6 +1297,12 @@ spec:
               key: mentionAutoReplyEnabled
               value: false
               help: 开启后，评论或回复中提及 AI 助手（例如 @林间助手）时，后端会调用 AI Foundation 自动生成一条回复。为避免消耗模型额度，建议确认模型和限流配置后再开启。
+            - $formkit: textarea
+              if: "$get(mentionAutoReplyEnabled).value === true"
+              label: 回复签名
+              name: replySignature
+              value: ""
+              help: 在每条 @助手回复的末尾另起一段显示，支持多行纯文本，留空即可省略签名。
         - $formkit: group
           if: "$get(aiEnabled).value === true"
           name: model

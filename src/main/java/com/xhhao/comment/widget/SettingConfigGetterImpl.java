@@ -8,6 +8,7 @@ import com.xhhao.comment.widget.security.CommentNextSecurityReviewAction;
 import com.xhhao.comment.widget.security.email.CommentNextEmailRestrictionConfig;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -181,18 +182,15 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
     }
 
     private <T> Mono<T> fetchNested(String parentGroup, String childField, Class<T> type) {
-        return settingFetcher.getSettingValue(parentGroup)
-            .flatMap(parentNode -> {
-                if (parentNode == null || !parentNode.isObject()) {
-                    return Mono.empty();
-                }
-                var childNode = parentNode.get(childField);
-                if (childNode == null || !childNode.isObject()) {
+        // Only JDK types cross the Halo/plugin class loader boundary.
+        return settingFetcher.fetch(parentGroup, Map.class)
+            .flatMap(parent -> {
+                if (!(parent.get(childField) instanceof Map<?, ?> child)) {
                     return Mono.empty();
                 }
                 try {
-                    return Mono.just(objectMapper.readValue(childNode.toString(), type));
-                } catch (Exception e) {
+                    return Mono.just(objectMapper.convertValue(child, type));
+                } catch (IllegalArgumentException e) {
                     log.warn("Failed to parse nested setting '{}.{}': {}", parentGroup, childField, e.getMessage());
                     return Mono.empty();
                 }

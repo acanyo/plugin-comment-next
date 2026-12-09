@@ -1,16 +1,19 @@
 package com.xhhao.comment.widget.ai;
 
 import com.xhhao.comment.widget.SettingConfigGetter;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.HtmlUtils;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 import run.halo.app.core.extension.User;
 import run.halo.app.core.extension.content.Comment;
 import run.halo.app.core.extension.content.Reply;
@@ -133,7 +136,7 @@ class CommentNextAiMentionService {
                     commentName,
                     quoteReplyName,
                     context,
-                    replyText,
+                    appendSignature(replyText, config.getMention().getReplySignature()),
                     assistant
                 ))
                 .flatMap(record -> markState(updatedSource, STATE_REPLIED, record.getSpec().getReplyName()))
@@ -144,11 +147,18 @@ class CommentNextAiMentionService {
             .then();
     }
 
+    private String appendSignature(String replyText, String signature) {
+        return StringUtils.hasText(signature)
+            ? replyText.stripTrailing() + "\n\n" + signature.strip()
+            : replyText;
+    }
+
     private Mono<run.halo.app.extension.AbstractExtension> markState(
         run.halo.app.extension.AbstractExtension source,
         String state,
         String replyName) {
-        return fetchLatest(source)
+        return Mono.defer(() -> fetchLatest(source))
+            .filter(latest -> !STATE_PROCESSING.equals(state) || !handled(latest))
             .flatMap(latestSource -> {
                 var annotations = MetadataUtil.nullSafeAnnotations(latestSource);
                 annotations.put(STATE_ANNOTATION, state);
@@ -161,7 +171,9 @@ class CommentNextAiMentionService {
 
                 return client.update(latestSource)
                     .cast(run.halo.app.extension.AbstractExtension.class);
-            });
+            })
+            .retryWhen(Retry.backoff(4, Duration.ofMillis(50))
+                .filter(OptimisticLockingFailureException.class::isInstance));
     }
 
     private Mono<run.halo.app.extension.AbstractExtension> markFailed(
