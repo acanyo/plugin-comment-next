@@ -7,6 +7,8 @@ import run.halo.app.extension.Ref;
 
 class CommentNextFeaturedCommentQuery {
 
+    private static final int MAX_PAGE_SIZE = 50;
+
     private final ServerRequest request;
 
     CommentNextFeaturedCommentQuery(ServerRequest request) {
@@ -14,11 +16,15 @@ class CommentNextFeaturedCommentQuery {
     }
 
     int page() {
-        return intQueryParam("page", 1);
+        return Math.max(1, intQueryParam("page", 1));
     }
 
     int size() {
-        return intQueryParam("size", 10);
+        return Math.min(Math.max(1, intQueryParam("size", 10)), MAX_PAGE_SIZE);
+    }
+
+    boolean publicOnly() {
+        return Boolean.parseBoolean(queryParam("publicOnly", "false").trim());
     }
 
     Target target() {
@@ -46,7 +52,14 @@ class CommentNextFeaturedCommentQuery {
 
     private int intQueryParam(String name, int defaultValue) {
         var value = queryParam(name, "");
-        return StringUtils.hasText(value) ? Integer.parseInt(value) : defaultValue;
+        if (!StringUtils.hasText(value)) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException ignored) {
+            return defaultValue;
+        }
     }
 
     private String requiredQueryParam(String name) {

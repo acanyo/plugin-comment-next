@@ -68,13 +68,20 @@ const statusState = computed(() => {
   }
   return 'success';
 });
-const sourceText = computed(() => props.item.subject || '未知来源');
+const sourceText = computed(
+  () => props.item.subjectTitle || props.item.subject || '未知来源'
+);
+const sourceLink = computed(
+  () => props.item.commentUrl || props.item.subjectUrl || ''
+);
 const targetTooltip = computed(() =>
   [
     `ID：${props.item.metadata.name}`,
     props.item.parentName ? `所属评论：${props.item.parentName}` : '',
     props.item.subject ? `来源：${props.item.subject}` : '',
-    props.item.spec?.quoteReply ? `引用回复：${props.item.spec.quoteReply}` : '',
+    props.item.spec?.quoteReply
+      ? `引用回复：${props.item.spec.quoteReply}`
+      : '',
   ]
     .filter(Boolean)
     .join('\n')
@@ -94,7 +101,17 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
               class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500"
             >
               <span class=":uno: max-w-42 truncate">评论者：{{ authorName }}</span>
-              <span v-tooltip="sourceText" class=":uno: max-w-64 truncate">
+              <a
+                v-if="sourceLink"
+                v-tooltip="sourceText"
+                :href="sourceLink"
+                target="_blank"
+                rel="noopener noreferrer"
+                class=":uno: max-w-64 truncate text-gray-600 hover:text-gray-900 hover:underline"
+              >
+                {{ sourceText }}
+              </a>
+              <span v-else v-tooltip="sourceText" class=":uno: max-w-64 truncate">
                 {{ sourceText }}
               </span>
               <span v-tooltip="targetTooltip" class=":uno: cursor-help text-gray-400">

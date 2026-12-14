@@ -43,7 +43,13 @@
   --comment-next-theme-scheme: light dark;
 }
 
-:where(comment-next, comment-widget, comment-ranking, comment-ranking-sidebar) {
+:where(
+    comment-next,
+    comment-widget,
+    comment-ranking,
+    comment-ranking-sidebar,
+    comment-featured
+  ) {
   color-scheme: var(--comment-next-theme-scheme, inherit);
 
   --comment-next-theme-primary: var(--comment-next-primary-color);
@@ -267,7 +273,8 @@
       comment-next,
       comment-widget,
       comment-ranking,
-      comment-ranking-sidebar
+      comment-ranking-sidebar,
+      comment-featured
     ) {
     --comment-next-composer-on-accent: var(
       --halo-comment-widget-component-form-button-submit-color,

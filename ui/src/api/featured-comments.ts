@@ -35,6 +35,10 @@ export interface FeaturedCommentItem {
   targetType: 'comment' | 'reply';
   parentName?: string;
   subject?: string;
+  subjectTitle?: string;
+  subjectUrl?: string;
+  subjectKindName?: string;
+  commentUrl?: string;
   featuredAt?: string;
   metadata: ResourceMetadata;
   spec?: FeaturedCommentSpec;

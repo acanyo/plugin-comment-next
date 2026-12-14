@@ -1346,15 +1346,24 @@ function loadScript(src: string): Promise<void> {
     height: auto;
     margin: 0;
     border: 0;
+    animation: comment-next-captcha-backdrop-in 180ms ease-out;
   }
 
   .comment-next-captcha-dialog {
-    --at-apply: w-full max-w-[22rem] overflow-hidden rounded-[0.875rem] border border-solid [border-color:rgb(203_213_225_/_0.72)] bg-[var(--comment-next-surface-bg-color,#ffffff)] shadow-[0_22px_56px_rgb(15_23_42_/_0.18),0_1px_0_rgb(255_255_255_/_0.90)_inset];
+    --at-apply: w-full max-w-[22rem] overflow-y-auto rounded-[0.875rem] border border-solid [border-color:rgb(203_213_225_/_0.72)] bg-[var(--comment-next-surface-bg-color,#ffffff)] shadow-[0_22px_56px_rgb(15_23_42_/_0.18),0_1px_0_rgb(255_255_255_/_0.90)_inset];
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+    animation: comment-next-captcha-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .comment-next-cap-dialog,
   .comment-next-altcha-dialog {
-    --at-apply: w-full max-w-[22rem] overflow-hidden rounded-[0.875rem] border border-solid [border-color:rgb(203_213_225_/_0.72)] bg-[var(--comment-next-surface-bg-color,#ffffff)] shadow-[0_22px_56px_rgb(15_23_42_/_0.18),0_1px_0_rgb(255_255_255_/_0.90)_inset];
+    --at-apply: w-full max-w-[22rem] overflow-y-auto rounded-[0.875rem] border border-solid [border-color:rgb(203_213_225_/_0.72)] bg-[var(--comment-next-surface-bg-color,#ffffff)] shadow-[0_22px_56px_rgb(15_23_42_/_0.18),0_1px_0_rgb(255_255_255_/_0.90)_inset];
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+    animation: comment-next-captcha-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .comment-next-captcha-dialog-header {
@@ -1468,5 +1477,37 @@ function loadScript(src: string): Promise<void> {
 
   .comment-next-captcha-dialog-loading {
     --at-apply: inline-flex animate-spin;
+  }
+
+  @keyframes comment-next-captcha-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes comment-next-captcha-backdrop-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .comment-next-captcha-dialog-layer,
+    .comment-next-captcha-dialog,
+    .comment-next-cap-dialog,
+    .comment-next-altcha-dialog,
+    .comment-next-captcha-dialog-loading {
+      animation: none;
+    }
   }
 </style>

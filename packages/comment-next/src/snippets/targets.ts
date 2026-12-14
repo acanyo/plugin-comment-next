@@ -23,6 +23,7 @@ const EXCLUDED_SELECTOR = [
   'comment-next-content',
   'comment-ranking',
   'comment-ranking-sidebar',
+  'comment-featured',
   'nav',
   'aside',
   'header',

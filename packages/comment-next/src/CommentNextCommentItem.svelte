@@ -842,7 +842,7 @@ async function loadReplies({
   }
 
   .comment-next-comment-flag {
-    --at-apply: inline-flex h-5 items-center gap-0.5 rounded-md px-1.5 text-[0.6875rem] font-[650] leading-none;
+    --at-apply: inline-flex h-5 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[0.6875rem] font-[650] leading-none;
   }
 
   .comment-next-comment-flag-pinned {
@@ -854,7 +854,7 @@ async function loadReplies({
   }
 
   .comment-next-comment-state {
-    --at-apply: inline-flex h-5 items-center gap-1 rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
+    --at-apply: inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
     border-color: color-mix(in srgb, var(--comment-next-muted-color, #6b7687) 20%, transparent);
     background: color-mix(in srgb, var(--comment-next-muted-color, #6b7687) 10%, transparent);
     color: var(--comment-next-muted-color, #6b7687);

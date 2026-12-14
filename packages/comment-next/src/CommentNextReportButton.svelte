@@ -2,9 +2,9 @@
 import CommentNextIcon from './CommentNextIcon.svelte';
 import type { CommentNextReportConfig } from './services/config';
 import {
-  submitReport,
   type CommentNextReportReason,
   type CommentNextReportTargetType,
+  submitReport,
 } from './services/reports';
 import { notifyCommentNextModalOpen } from './utils/overlays';
 import { portalToBody } from './utils/portal';
@@ -67,6 +67,7 @@ const {
 let status = $state<'idle' | 'submitting' | 'reported' | 'error'>('idle');
 let previousKey = $state('');
 let dialogOpen = $state(false);
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let dialogElement = $state<HTMLDialogElement | null>(null);
 let reportReason = $state<CommentNextReportReason>('SPAM');
 let reportDescription = $state('');
@@ -154,7 +155,10 @@ function closeDialog() {
 }
 
 function handleDialogClick(event: MouseEvent) {
-  if (event.target !== event.currentTarget || !(event.currentTarget instanceof HTMLDialogElement)) {
+  if (
+    event.target !== event.currentTarget ||
+    !(event.currentTarget instanceof HTMLDialogElement)
+  ) {
     return;
   }
 
@@ -217,7 +221,8 @@ async function submitReportForm() {
     reportDescription = '';
   } catch (error) {
     console.warn('Failed to report target', error);
-    errorMessage = error instanceof Error ? error.message : '举报提交失败，请稍后再试。';
+    errorMessage =
+      error instanceof Error ? error.message : '举报提交失败，请稍后再试。';
     status = 'error';
   }
 }
@@ -281,43 +286,45 @@ async function submitReportForm() {
           </button>
         </header>
 
-        <div class="comment-next-report-reasons" role="radiogroup" aria-label="举报类型">
-          {#each reasonOptions as option}
-            <label
-              class:comment-next-report-reason-active={reportReason === option.value}
-              class="comment-next-report-reason"
-            >
-              <input
-                type="radio"
-                name={`comment-next-report-reason-${targetKey}`}
-                value={option.value}
-                bind:group={reportReason}
-                disabled={status === "submitting"}
-              />
-              <span>
-                <strong>{option.label}</strong>
-                <small>{option.description}</small>
-              </span>
-            </label>
-          {/each}
-        </div>
+        <div class="comment-next-report-dialog-body">
+          <div class="comment-next-report-reasons" role="radiogroup" aria-label="举报类型">
+            {#each reasonOptions as option}
+              <label
+                class:comment-next-report-reason-active={reportReason === option.value}
+                class="comment-next-report-reason"
+              >
+                <input
+                  type="radio"
+                  name={`comment-next-report-reason-${targetKey}`}
+                  value={option.value}
+                  bind:group={reportReason}
+                  disabled={status === "submitting"}
+                />
+                <span>
+                  <strong>{option.label}</strong>
+                  <small>{option.description}</small>
+                </span>
+              </label>
+            {/each}
+          </div>
 
-        <label class="comment-next-report-description">
-          <span>举报原因</span>
-          <textarea
-            bind:value={reportDescription}
-            maxlength="500"
-            rows="4"
-            placeholder="请补充具体原因，方便管理员判断。"
-            disabled={status === "submitting"}
-          ></textarea>
-        </label>
+          <label class="comment-next-report-description">
+            <span>举报原因</span>
+            <textarea
+              bind:value={reportDescription}
+              maxlength="500"
+              rows="4"
+              placeholder="请补充具体原因，方便管理员判断。"
+              disabled={status === "submitting"}
+            ></textarea>
+          </label>
 
-        <div class="comment-next-report-dialog-meta">
-          <span>{reportDescription.length}/500</span>
-          {#if errorMessage}
-            <strong>{errorMessage}</strong>
-          {/if}
+          <div class="comment-next-report-dialog-meta">
+            <span>{reportDescription.length}/500</span>
+            {#if errorMessage}
+              <strong>{errorMessage}</strong>
+            {/if}
+          </div>
         </div>
 
         <footer class="comment-next-report-dialog-actions">
@@ -390,8 +397,12 @@ async function submitReportForm() {
   }
 
   .comment-next-report-dialog-shell {
-    --at-apply: fixed inset-0 z-[2147483000] m-auto h-fit w-[min(30rem,calc(100vw-2rem))] max-w-none overflow-visible border-0 bg-transparent p-0 text-[var(--comment-next-text-color,#172033)];
+    --at-apply: fixed inset-0 z-[2147483000] m-auto h-fit w-[min(30rem,calc(100vw-1.5rem))] overflow-hidden rounded-[10px] border-0 bg-transparent p-0 text-[var(--comment-next-text-color,#172033)];
     box-sizing: border-box;
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 24px 60px rgb(15 23 42 / 0.22);
     isolation: isolate;
     font-family: var(
       --comment-next-dialog-font-family,
@@ -410,9 +421,17 @@ async function submitReportForm() {
     text-rendering: auto;
   }
 
+  .comment-next-report-dialog-shell[open] {
+    animation: comment-next-report-dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
   .comment-next-report-dialog-shell::backdrop {
-    background: rgb(15 23 42 / 0.38);
-    backdrop-filter: blur(1px);
+    background: var(--comment-next-modal-backdrop-color, rgb(15 23 42 / 0.38));
+    backdrop-filter: blur(4px) saturate(0.9);
+  }
+
+  .comment-next-report-dialog-shell[open]::backdrop {
+    animation: comment-next-report-backdrop-in 180ms ease-out;
   }
 
   .comment-next-report-dialog-shell,
@@ -438,13 +457,24 @@ async function submitReportForm() {
   }
 
   .comment-next-report-dialog {
-    --at-apply: w-full box-border rounded-[8px] border border-solid bg-[var(--comment-next-bg-color,#fff)] p-4 shadow-[0_24px_60px_rgba(15,23,42,0.22)];
+    --at-apply: flex w-full flex-col box-border overflow-hidden rounded-[10px] border border-solid bg-[var(--comment-next-modal-bg-color,var(--comment-next-bg-color,#fff))];
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     border-color: var(--comment-next-border-subtle-color, #e7ecf2);
     color: var(--comment-next-text-color, #172033);
   }
 
   .comment-next-report-dialog-header {
-    --at-apply: mb-3 flex items-start justify-between gap-3;
+    --at-apply: flex flex-none items-start justify-between gap-3 px-4 pb-3 pt-4;
+  }
+
+  .comment-next-report-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.125rem 1rem 0.25rem;
   }
 
   .comment-next-report-dialog-header h3 {
@@ -548,7 +578,7 @@ async function submitReportForm() {
   }
 
   .comment-next-report-dialog-actions {
-    --at-apply: mt-4 flex justify-end gap-2;
+    --at-apply: flex flex-none justify-end gap-2 px-4 pb-4 pt-3;
   }
 
   .comment-next-report-dialog-actions button {
@@ -577,26 +607,65 @@ async function submitReportForm() {
     --at-apply: bg-[var(--comment-next-primary-hover-color,#2563eb)];
   }
 
-  @media (max-width: 640px) {
-    .comment-next-report-dialog-shell {
-      --at-apply: inset-x-3 bottom-3 top-auto w-auto;
+  @keyframes comment-next-report-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem) scale(0.97);
     }
 
-    .comment-next-report-dialog {
-      --at-apply: max-w-none p-3.5;
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes comment-next-report-backdrop-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .comment-next-report-dialog-header {
+      padding: 0.875rem 0.875rem 0.625rem;
+    }
+
+    .comment-next-report-dialog-body {
+      padding: 0.125rem 0.875rem 0.25rem;
     }
 
     .comment-next-report-reasons {
       --at-apply: grid-cols-1;
+      gap: 0.4375rem;
+    }
+
+    .comment-next-report-reason {
+      padding: 0.4375rem 0.625rem;
+    }
+
+    .comment-next-report-description {
+      margin-top: 0.625rem;
+    }
+
+    .comment-next-report-description textarea {
+      min-height: 4.5rem;
     }
 
     .comment-next-report-dialog-actions {
       --at-apply: grid grid-cols-2;
+      padding: 0.75rem 0.875rem 0.875rem;
+      border-top: 1px solid var(--comment-next-border-subtle-color, #e7ecf2);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .comment-next-report-button,
+    .comment-next-report-dialog-shell[open],
+    .comment-next-report-dialog-shell[open]::backdrop,
     .comment-next-report-dialog,
     .comment-next-report-dialog-actions button,
     .comment-next-report-dialog-close,

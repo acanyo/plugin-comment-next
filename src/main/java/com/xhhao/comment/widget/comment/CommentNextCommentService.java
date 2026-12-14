@@ -10,9 +10,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,9 +31,9 @@ import run.halo.app.extension.ListResult;
 import run.halo.app.extension.PageRequestImpl;
 import run.halo.app.extension.ReactiveExtensionClient;
 import run.halo.app.extension.Ref;
+import run.halo.app.infra.AnonymousUserConst;
 
 @Service
-@RequiredArgsConstructor
 class CommentNextCommentService {
 
     private final ReactiveExtensionClient client;
@@ -44,6 +45,32 @@ class CommentNextCommentService {
     private final CommentNextCommentMapper mapper;
 
     private final CommentNextCounterService counterService;
+
+    private final CommentNextFeaturedSubjectResolver featuredSubjectResolver;
+
+    @Autowired
+    CommentNextCommentService(ReactiveExtensionClient client,
+        CommentNextAccessService accessService,
+        CommentNextAuthorService authorService,
+        CommentNextCommentMapper mapper,
+        CommentNextCounterService counterService,
+        CommentNextFeaturedSubjectResolver featuredSubjectResolver) {
+        this.client = client;
+        this.accessService = accessService;
+        this.authorService = authorService;
+        this.mapper = mapper;
+        this.counterService = counterService;
+        this.featuredSubjectResolver = featuredSubjectResolver;
+    }
+
+    CommentNextCommentService(ReactiveExtensionClient client,
+        CommentNextAccessService accessService,
+        CommentNextAuthorService authorService,
+        CommentNextCommentMapper mapper,
+        CommentNextCounterService counterService) {
+        this(client, accessService, authorService, mapper, counterService,
+            new CommentNextFeaturedSubjectResolver(client, (run.halo.app.plugin.extensionpoint.ExtensionGetter) null));
+    }
 
     Mono<List<Comment>> visibleComments(Ref ref) {
         return accessService.getCurrentAccess().flatMap(access ->
@@ -154,7 +181,10 @@ class CommentNextCommentService {
     }
 
     Mono<ObjectNode> listFeatured(CommentNextFeaturedCommentQuery query) {
-        return Mono.zip(accessService.getCurrentAccess(), authorService.badgeContext())
+        var accessMono = query.publicOnly()
+            ? Mono.just(new CommentNextAccessContext(AnonymousUserConst.PRINCIPAL, false))
+            : accessService.getCurrentAccess();
+        return Mono.zip(accessMono, authorService.badgeContext())
             .flatMap(tuple -> {
                 var access = tuple.getT1();
                 var badgeContext = tuple.getT2();
@@ -162,7 +192,7 @@ class CommentNextCommentService {
                     .filter(item -> matchesKeyword(item, query.keyword()))
                     .sort(featuredComparator())
                     .collectList()
-                    .map(items -> featuredPageNode(items, query));
+                    .flatMap(items -> featuredPageNode(items, query));
             });
     }
 
@@ -536,7 +566,7 @@ class CommentNextCommentService {
             .thenComparing(FeaturedCommentItem::name);
     }
 
-    private ObjectNode featuredPageNode(List<FeaturedCommentItem> items,
+    private Mono<ObjectNode> featuredPageNode(List<FeaturedCommentItem> items,
         CommentNextFeaturedCommentQuery query) {
         var page = Math.max(1, query.page());
         var size = Math.max(1, query.size());
@@ -547,10 +577,49 @@ class CommentNextCommentService {
             items.size(),
             pageItems
         );
-        return mapper.pageNode(
-            pageResult,
-            pageItems.stream().map(FeaturedCommentItem::node).toList()
-        );
+        var uniqueSubjects = new LinkedHashMap<String, Ref>();
+        for (var item : pageItems) {
+            if (StringUtils.hasText(item.subject()) && item.subjectRef() != null) {
+                uniqueSubjects.putIfAbsent(item.subject(), item.subjectRef());
+            }
+        }
+        return Flux.fromIterable(uniqueSubjects.entrySet())
+            .flatMap(entry -> featuredSubjectResolver.resolve(entry.getValue())
+                .map(resolved -> Map.entry(entry.getKey(), resolved)), 8)
+            .collectMap(Map.Entry::getKey, Map.Entry::getValue)
+            .map(subjectMap -> {
+                var nodes = pageItems.stream()
+                    .map(item -> applyResolvedSubject(item, subjectMap.get(item.subject())))
+                    .toList();
+                return mapper.pageNode(pageResult, nodes);
+            });
+    }
+
+    private ObjectNode applyResolvedSubject(FeaturedCommentItem item,
+        CommentNextFeaturedSubjectResolver.ResolvedSubject resolved) {
+        var node = item.node();
+        if (resolved == null) {
+            return node;
+        }
+        if (StringUtils.hasText(resolved.title())) {
+            node.put("subjectTitle", resolved.title());
+        }
+        if (StringUtils.hasText(resolved.url())) {
+            node.put("subjectUrl", resolved.url());
+            var commentUrl = CommentNextFeaturedSubjectResolver.buildCommentUrl(
+                resolved.url(),
+                item.targetType(),
+                item.name(),
+                item.parentName()
+            );
+            if (StringUtils.hasText(commentUrl)) {
+                node.put("commentUrl", commentUrl);
+            }
+        }
+        if (StringUtils.hasText(resolved.kindName())) {
+            node.put("subjectKindName", resolved.kindName());
+        }
+        return node;
     }
 
     private FeaturedCommentItem toFeaturedCommentItem(ObjectNode node,
@@ -572,6 +641,7 @@ class CommentNextCommentService {
             node.path("metadata").path("name").asText(""),
             parentName,
             subject,
+            subjectRef,
             ownerDisplayName(spec.getOwner()),
             plainText(spec.getContent()),
             featuredAt,
@@ -676,6 +746,7 @@ class CommentNextCommentService {
         String name,
         String parentName,
         String subject,
+        Ref subjectRef,
         String authorName,
         String content,
         Instant featuredAt,

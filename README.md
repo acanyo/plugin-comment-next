@@ -200,6 +200,31 @@ const { items } = await response.json();
 
 此路径作为公开接口供主题和插件使用。后续兼容扩展采用新增字段的方式；删除现有字段或改变既有字段语义时使用新的 API 版本。调用方应忽略未知字段，并兼容可空字段；将 `website` 渲染为链接时应限制为 HTTP/HTTPS，正文和昵称按文本渲染。
 
+### 精选评论
+
+在 Halo 文章或自定义页面的默认富文本编辑器中，从插入菜单选择“精选评论”，或输入 `/` 搜索“精选评论”即可直接挂载到任意页面。组件由 Svelte Web Component 渲染，编辑器内实时预览前台样式，支持在顶部快捷切换布局并展开“显示与配色”调整条数、范围、标题、引导链接和配色。
+
+支持三种展示风格：
+
+- `mode="wall"`（邮戳便签，默认）：真·不等高瀑布流明信片墙，带复古邮戳日期、置顶纸胶带标记、短评衬线引言放大、贴纸图拍立得装裱及分页，适合独立精选评论页或关于页。
+- `mode="showcase"`（来信卡叠）：立体实体卡叠搭配右侧来信目录与「下一封 / 随机翻阅」交互，不占页面高度，适合首页或专题模块。
+- `mode="editorial"`（书刊边注）：去卡片化杂志排版，头条大引言配边注索引目录，适合书刊风格站点。
+
+如需放在主题模板中，也可直接使用标签（插件头部处理器会自动按需加载所需脚本）：
+
+```html
+<comment-featured mode="wall" limit="10" title="精选评论"></comment-featured>
+
+<comment-featured
+  mode="showcase"
+  limit="8"
+  more-url="/featured"
+  more-text="全部精选"
+></comment-featured>
+```
+
+支持 `accent-color`、`surface-color`、`text-color` 属性或 `--comment-featured-accent-color`、`--comment-featured-surface-color`、`--comment-featured-text-color` CSS 变量覆写配色；公开接口 `GET /apis/api.commentnext.xhhao.com/v1alpha1/comments/featured?page=1&size=10&target=all&publicOnly=true` 返回已审核且非私密的精选评论，并附带 `subjectTitle`、`subjectUrl`、`subjectKindName` 及直达源评论的 `commentUrl`。
+
 ## 后台菜单
 
 插件会在 Halo 控制台的评论菜单下增加以下管理入口：

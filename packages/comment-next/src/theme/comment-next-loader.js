@@ -9,6 +9,7 @@
     'comment-next-content',
     'comment-ranking',
     'comment-ranking-sidebar',
+    'comment-featured',
     'img[src][title^="comment-next-lottie:"]',
     'img[src*="comment-next-lottie"]',
     'img[src*=".json" i]',

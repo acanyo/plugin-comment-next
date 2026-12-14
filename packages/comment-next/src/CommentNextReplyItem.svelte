@@ -429,7 +429,7 @@ function highlightQuote(navigate: boolean) {
   }
 
   .comment-next-reply-flag {
-    --at-apply: inline-flex h-5 items-center gap-0.5 rounded-md px-1.5 text-[0.6875rem] font-[650] leading-none;
+    --at-apply: inline-flex h-5 items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[0.6875rem] font-[650] leading-none;
   }
 
   .comment-next-reply-flag-pinned {
@@ -477,7 +477,7 @@ function highlightQuote(navigate: boolean) {
   }
 
   .comment-next-reply-state {
-    --at-apply: inline-flex h-5 items-center gap-1 rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
+    --at-apply: inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md border border-solid px-1.5 text-[0.6875rem] font-[600] leading-none;
     border-color: color-mix(in srgb, #d97706 28%, transparent);
     background: color-mix(in srgb, #f59e0b 12%, transparent);
     color: #b45309;

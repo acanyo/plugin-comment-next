@@ -168,7 +168,7 @@ function handleGuestSubmit(event: SubmitEvent) {
     box-shadow:
       0 18px 48px rgb(15 23 42 / 0.2),
       0 2px 8px rgb(15 23 42 / 0.08);
-    animation: comment-next-identity-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: comment-next-identity-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .comment-next-identity-dialog::backdrop {
@@ -179,6 +179,7 @@ function handleGuestSubmit(event: SubmitEvent) {
       transparent
     );
     backdrop-filter: blur(4px);
+    animation: comment-next-identity-backdrop-in 180ms ease-out;
   }
 
   .comment-next-identity-dialog-content {
@@ -354,10 +355,16 @@ function handleGuestSubmit(event: SubmitEvent) {
     transform: scale(0.98);
   }
 
+  .comment-next-identity-choices,
+  .comment-next-identity-form,
+  .comment-next-identity-profile {
+    animation: comment-next-identity-view-in 160ms ease-out;
+  }
+
   @keyframes comment-next-identity-in {
     from {
       opacity: 0;
-      transform: translateY(0.375rem) scale(0.98);
+      transform: translateY(0.5rem) scale(0.97);
     }
 
     to {
@@ -366,8 +373,34 @@ function handleGuestSubmit(event: SubmitEvent) {
     }
   }
 
+  @keyframes comment-next-identity-backdrop-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes comment-next-identity-view-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.25rem);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .comment-next-identity-dialog {
+    .comment-next-identity-dialog,
+    .comment-next-identity-dialog::backdrop,
+    .comment-next-identity-choices,
+    .comment-next-identity-form,
+    .comment-next-identity-profile {
       animation: none;
     }
   }

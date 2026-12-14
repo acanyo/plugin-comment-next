@@ -1,3 +1,4 @@
+import './CommentFeatured.svelte';
 import './CommentNext.svelte';
 import './CommentNextContentElement.svelte';
 import './CommentRanking.svelte';

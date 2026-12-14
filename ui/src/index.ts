@@ -20,6 +20,7 @@ import {
   updateCommentModeration,
 } from './api/comment-moderation';
 import {
+  CommentFeaturedBlockExtension,
   CommentRankingBlockExtension,
   CommentRankingSidebarBlockExtension,
 } from './editor';
@@ -271,6 +272,7 @@ export default definePlugin({
   ],
   extensionPoints: {
     'default:editor:extension:create': () => [
+      CommentFeaturedBlockExtension,
       CommentRankingBlockExtension,
       CommentRankingSidebarBlockExtension,
     ],
