@@ -36,6 +36,8 @@ class ConfigEndpointTest {
         configMap.setData(Map.of(
             "basic", """
                 {"size":20,"editor":{"enableEmoji":false,"placeholder":"写点什么"},
+                 "enableSpoiler":false,"enableDrawing":false,"enableSharePoster":false,
+                 "enableTimeCapsule":true,"enableOnThisDay":false,"enableReaderAchievements":false,
                  "interactionPlus":{"enabled":true}}
                 """,
             "avatar", """
@@ -49,6 +51,7 @@ class ConfigEndpointTest {
                 """,
             "reaction", """
                 {"enabled":true,
+                 "customStamps":[{"label":"赞","image":"/upload/stamp.png"}],
                  "badge":{"enableFirstCommentBadge":true,"adminIdentifiers":[{"username":"secret-admin"}]},
                  "ranking":{"excludedEmails":[{"email":"private-rank@example.com"}]}}
                 """,
@@ -98,6 +101,14 @@ class ConfigEndpointTest {
             .jsonPath("$.appearance.radius").isEqualTo(12)
             .jsonPath("$.appearance.draft").doesNotExist()
             .jsonPath("$.basic.size").isEqualTo(20)
+            .jsonPath("$.basic.enableSpoiler").isEqualTo(false)
+            .jsonPath("$.basic.enableDrawing").isEqualTo(false)
+            .jsonPath("$.basic.enableSharePoster").isEqualTo(false)
+            .jsonPath("$.basic.enableTimeCapsule").isEqualTo(true)
+            .jsonPath("$.basic.enableOnThisDay").isEqualTo(false)
+            .jsonPath("$.basic.enableReaderAchievements").isEqualTo(false)
+            .jsonPath("$.reaction.customStamps[0].label").isEqualTo("赞")
+            .jsonPath("$.reaction.customStamps[0].image").isEqualTo("/upload/stamp.png")
             .jsonPath("$.basic.editor").doesNotExist()
             .jsonPath("$.editor.enableEmoji").isEqualTo(false)
             .jsonPath("$.editor.placeholder").isEqualTo("写点什么")

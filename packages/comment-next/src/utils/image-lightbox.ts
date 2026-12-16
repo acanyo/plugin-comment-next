@@ -1,3 +1,5 @@
+import { isInsideUnrevealedSpoiler } from './spoiler';
+
 export type CommentNextLightboxImage = {
   src: string;
   alt: string;
@@ -17,7 +19,11 @@ export function imageLightboxContent(
   let updateFrame: number | undefined;
 
   const openFromTarget = (target: EventTarget | null): boolean => {
-    if (!currentOptions.enabled || !(target instanceof HTMLImageElement)) {
+    if (
+      !currentOptions.enabled ||
+      !(target instanceof HTMLImageElement) ||
+      isInsideUnrevealedSpoiler(target)
+    ) {
       return false;
     }
 
@@ -82,10 +88,17 @@ export function imageLightboxContent(
 
 function updateImageAccessibility(container: HTMLElement, enabled: boolean) {
   container.querySelectorAll('img').forEach((image) => {
+    const hiddenBySpoiler = isInsideUnrevealedSpoiler(image);
     image.classList.toggle('comment-next-lightbox-trigger', enabled);
 
     if (enabled) {
-      image.tabIndex = 0;
+      if (hiddenBySpoiler) {
+        image.tabIndex = -1;
+        image.setAttribute('aria-hidden', 'true');
+      } else {
+        image.tabIndex = 0;
+        image.removeAttribute('aria-hidden');
+      }
       image.setAttribute('role', 'button');
       image.setAttribute(
         'aria-label',

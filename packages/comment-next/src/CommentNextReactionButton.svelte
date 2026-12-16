@@ -8,6 +8,7 @@ import {
   fetchReactionSummary,
   toggleReaction,
 } from './services/reactions';
+import { useThreadWidth } from './services/widget-context';
 import {
   getReactionTotalCount,
   getVisibleReactionSummaryItems,
@@ -38,6 +39,8 @@ let loading = $state(false);
 let togglingReaction = $state('');
 let previousKey = $state('');
 
+const threadWidth = useThreadWidth();
+const activeThreadWidth = $derived(threadWidth());
 const configuredItems = $derived(
   resolveConfiguredReactionItems(
     config?.commentItems?.length ? config.commentItems : config?.items
@@ -56,7 +59,41 @@ const items = $derived(
 );
 const selectedItem = $derived(items.find((item) => item.selected));
 const totalCount = $derived(getReactionTotalCount(items));
-const visibleSummaryItems = $derived(getVisibleReactionSummaryItems(items));
+const summaryLimit = $derived.by(() => {
+  const width = activeThreadWidth;
+  if (width <= 0 || width > 576) {
+    return 3;
+  }
+  if (targetType === 'REPLY') {
+    if (width <= 320) {
+      return 1;
+    }
+    if (width <= 360) {
+      return totalCount >= 100 ? 1 : 2;
+    }
+    return totalCount >= 1000 ? 2 : 3;
+  }
+  if (width <= 320) {
+    return totalCount >= 100 ? 1 : 2;
+  }
+  return totalCount >= 1000 ? 2 : 3;
+});
+const showHiddenSummaryBadge = $derived.by(() => {
+  const width = activeThreadWidth;
+  if (width <= 0 || width > 576) {
+    return true;
+  }
+  if (targetType === 'REPLY') {
+    if (width <= 320) {
+      return totalCount < 100;
+    }
+    return totalCount < 1000;
+  }
+  return totalCount < 1000;
+});
+const visibleSummaryItems = $derived(
+  getVisibleReactionSummaryItems(items, summaryLimit)
+);
 const hiddenSummaryCount = $derived(
   Math.max(
     0,
@@ -205,7 +242,7 @@ function reactionLabel(item: CommentNextReactionItem) {
               {/if}
             </span>
           {/each}
-          {#if hiddenSummaryCount > 0}
+          {#if showHiddenSummaryBadge && hiddenSummaryCount > 0}
             <span class="comment-next-target-reaction-summary-more">+{hiddenSummaryCount}</span>
           {/if}
         </span>
@@ -249,6 +286,9 @@ function reactionLabel(item: CommentNextReactionItem) {
 <style>
   .comment-next-target-reaction {
     --at-apply: relative inline-flex items-center align-middle;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
   }
 
   .comment-next-target-reaction > button {
@@ -259,6 +299,8 @@ function reactionLabel(item: CommentNextReactionItem) {
 
   .comment-next-target-reaction-button {
     --at-apply: h-6 min-w-6 gap-1 rounded-full px-1.5 text-[0.8125rem] text-[var(--comment-next-muted-color,#6b7687)] font-[720];
+    max-width: 100%;
+    white-space: nowrap;
   }
 
   .comment-next-target-reaction-summary-icons {
@@ -279,6 +321,9 @@ function reactionLabel(item: CommentNextReactionItem) {
 
   .comment-next-target-reaction-count {
     --at-apply: text-[0.8125rem] text-[var(--comment-next-muted-color,#9aa3af)] font-[760] leading-none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
   }
 
   .comment-next-target-reaction-empty-icon {
@@ -337,5 +382,12 @@ function reactionLabel(item: CommentNextReactionItem) {
   .comment-next-target-reaction-option-count {
     --at-apply: absolute -right-1 -top-1 min-w-[0.95rem] rounded-full bg-[var(--comment-next-primary-color,rgb(59,130,246))] px-1 text-[0.58rem] text-white font-[760] leading-[0.95rem];
     box-shadow: 0 0 0 1.5px var(--comment-next-toolbar-bg-color, #ffffff);
+  }
+
+  @container comment-next-thread (max-width: 22.5rem) {
+    .comment-next-target-reaction-button {
+      padding-inline: 0.375rem;
+      gap: 0.25rem;
+    }
   }
 </style>

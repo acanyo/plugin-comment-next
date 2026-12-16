@@ -19,7 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.HtmlUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import run.halo.app.core.extension.User;
@@ -522,7 +521,7 @@ class CommentNextCommentService {
             );
     }
 
-    private Sort firstCommentSort() {
+    static Sort firstCommentSort() {
         return Sort.by(
             Sort.Order.asc("spec.creationTime"),
             Sort.Order.asc("metadata.name")
@@ -643,7 +642,7 @@ class CommentNextCommentService {
             subject,
             subjectRef,
             ownerDisplayName(spec.getOwner()),
-            plainText(spec.getContent()),
+            CommentPreview.text(spec.getContent()),
             featuredAt,
             creationTime(spec),
             isTop(spec),
@@ -680,21 +679,6 @@ class CommentNextCommentService {
             return owner.getName().strip();
         }
         return "匿名用户";
-    }
-
-    private String plainText(String html) {
-        if (!StringUtils.hasText(html)) {
-            return "";
-        }
-        var withoutTags = html
-            .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
-            .replaceAll("(?i)<br\\s*/?>", "\n")
-            .replaceAll("(?i)</p\\s*>", "\n")
-            .replaceAll("<[^>]+>", " ");
-        return HtmlUtils.htmlUnescape(withoutTags)
-            .replaceAll("[\\t\\x0B\\f\\r ]+", " ")
-            .replaceAll("\\n{3,}", "\n\n")
-            .strip();
     }
 
     private String text(Map<String, String> annotations, String key) {

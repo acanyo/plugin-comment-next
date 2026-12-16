@@ -38,16 +38,19 @@ class CommentNextCommentMapperTest {
         comment.setMetadata(new Metadata());
         comment.setSpec(new Comment.CommentSpec());
         comment.getSpec().setOwner(owner);
+        comment.getMetadata().setAnnotations(Map.of(CommentNextCommentAnnotations.STAMP, "已采纳"));
         comment.getSpec().setIpAddress("192.0.2.1");
         var reply = new Reply();
         reply.setMetadata(new Metadata());
         reply.setSpec(new Reply.ReplySpec());
         reply.getSpec().setOwner(owner);
+        reply.getMetadata().setAnnotations(Map.of(CommentNextCommentAnnotations.STAMP, "已采纳"));
         reply.getSpec().setIpAddress("192.0.2.1");
 
         var context = mock(CommentNextBadgeContext.class);
         for (var json : List.of(mapper.toCommentNode(comment, context, 0).block(),
             mapper.toReplyNode(reply, context, 0).block())) {
+            assertThat(json.path("stamp").asText()).isEqualTo("已采纳");
             var publicOwner = json.path("spec").path("owner");
             assertThat(publicOwner.path("name").asText()).isEmpty();
             assertThat(publicOwner.path("annotations").path("email-hash").asText())

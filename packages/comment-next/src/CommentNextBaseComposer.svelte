@@ -8,6 +8,7 @@ import CommentNextAccountFields from './CommentNextAccountFields.svelte';
 import CommentNextAvatar from './CommentNextAvatar.svelte';
 import CommentNextCaptchaDialog from './CommentNextCaptchaDialog.svelte';
 import CommentNextComposerHeader from './CommentNextComposerHeader.svelte';
+import CommentNextDrawingDialog from './CommentNextDrawingDialog.svelte';
 import CommentNextEditor from './CommentNextEditor.svelte';
 import CommentNextFooter from './CommentNextFooter.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
@@ -70,6 +71,15 @@ import {
   COMMENT_NEXT_MODAL_OPEN_EVENT,
   notifyCommentNextModalOpen,
 } from './utils/overlays';
+import {
+  CAPSULE_MAX_OFFSET_MS,
+  CAPSULE_MIN_OFFSET_MS,
+  CAPSULE_UNCONFIRMED_MESSAGE,
+  CAPSULE_VISIBILITY_NOTICE,
+  formatCapsuleOpenAtLabel,
+  parseLocalDateTimeToIso,
+  toLocalDateTimeInputValue,
+} from './utils/time-capsule';
 
 type CommentNextComposerVariant = 'comment' | 'reply';
 type IdentityIntent = 'profile' | 'submit';
@@ -101,6 +111,7 @@ type CommentNextEditorRef = {
   replaceImageSrc: (sourceSrc: string, targetSrc: string, alt?: string) => void;
   getLimitedMediaDimensions: () => CommentNextLimitedMedia[];
   consumeCommandTrigger: () => void;
+  toggleSpoiler: () => { changed: boolean; active: boolean; message?: string };
 };
 
 import {
@@ -180,6 +191,7 @@ const {
   onSubmit = async () => undefined,
   onCreated = () => {},
   onCancel = () => {},
+  onCurrentUserChange = () => {},
 }: {
   baseUrl?: string;
   loggedIn?: boolean;
@@ -229,6 +241,7 @@ const {
   ) => Promise<unknown> | unknown;
   onCreated?: (result: unknown) => void;
   onCancel?: () => void;
+  onCurrentUserChange?: (user: CurrentUser | undefined) => void;
 } = $props();
 
 let isAiPanelOpen = $state(false);
@@ -265,6 +278,13 @@ let snippetAnchor = $state<CommentNextSnippetAnchor | undefined>();
 const settings = useWidgetSettings();
 let allowNotification = $state(true);
 let privateComment = $state(false);
+let timeCapsule = $state(false);
+let capsuleOpenAt = $state('');
+let capsuleDraftExpired = $state(false);
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
+let capsuleInputRef = $state<HTMLInputElement | undefined>();
+let spoilerActive = $state(false);
+let drawingDialogOpen = $state(false);
 let restoredDraft = $state(false);
 let identityPrompt = $state<{
   intent: IdentityIntent;
@@ -290,6 +310,22 @@ const canSubmitPrivate = $derived(
     (isLoggedIn || allowAnonymous) &&
     showFooter &&
     showSubmitArea
+);
+const canUseTimeCapsule = $derived(
+  variant === 'comment' &&
+    settings()?.basic?.enableTimeCapsule === true &&
+    (isLoggedIn || allowAnonymous) &&
+    showFooter &&
+    showSubmitArea
+);
+const capsuleMinInput = $derived(
+  toLocalDateTimeInputValue(Date.now() + CAPSULE_MIN_OFFSET_MS)
+);
+const capsuleMaxInput = $derived(
+  toLocalDateTimeInputValue(Date.now() + CAPSULE_MAX_OFFSET_MS)
+);
+const capsuleValidation = $derived(
+  timeCapsule ? parseLocalDateTimeToIso(capsuleOpenAt) : undefined
 );
 const snippetQuote = $derived(normalizeSnippetText(snippetAnchor?.exact ?? ''));
 const draftKey = $derived(
@@ -347,6 +383,10 @@ const resolvedSubmitLabel = $derived(
         : submitLabel
 );
 const imageUploadEnabled = $derived(resolveImageUploadEnabled());
+const spoilerEnabled = $derived(settings()?.basic?.enableSpoiler !== false);
+const drawingEnabled = $derived(
+  imageUploadEnabled && settings()?.basic?.enableDrawing !== false
+);
 const imageAccept = 'image/*';
 const aiAvailable = $derived(
   Boolean(
@@ -466,12 +506,19 @@ onMount(() => {
 $effect(() => {
   const lookupBaseUrl = baseUrl;
   let cancelled = false;
+  onCurrentUserChange(undefined);
   fetchCurrentUser(lookupBaseUrl).then(
     (user) => {
-      if (!cancelled) userLookup = { baseUrl: lookupBaseUrl, user };
+      if (!cancelled) {
+        userLookup = { baseUrl: lookupBaseUrl, user };
+        onCurrentUserChange(user);
+      }
     },
     () => {
-      if (!cancelled) userLookup = { baseUrl: lookupBaseUrl };
+      if (!cancelled) {
+        userLookup = { baseUrl: lookupBaseUrl };
+        onCurrentUserChange(undefined);
+      }
     }
   );
 
@@ -516,6 +563,9 @@ export function isBusy(): boolean {
 export function reset() {
   snippetAnchor = undefined;
   privateComment = false;
+  timeCapsule = false;
+  capsuleOpenAt = '';
+  capsuleDraftExpired = false;
   allowNotification = true;
   restoredDraft = false;
   for (const image of media?.images ?? [])
@@ -581,6 +631,8 @@ function suspendDraft() {
         html: editorHtml,
         snippet: snippetAnchor,
         privateComment,
+        timeCapsule: timeCapsule || undefined,
+        capsuleOpenAt: timeCapsule && capsuleOpenAt ? capsuleOpenAt : undefined,
         allowNotification,
         media,
       },
@@ -658,7 +710,23 @@ function restoreDraft(editor: CommentNextEditorRef, allowPrivate: boolean) {
       });
   }
   snippetAnchor = usable?.snippet;
-  privateComment = usable?.privateComment ?? false;
+  timeCapsule = variant === 'comment' && usable?.timeCapsule === true;
+  capsuleOpenAt = timeCapsule ? (usable?.capsuleOpenAt ?? '') : '';
+  privateComment = timeCapsule ? false : (usable?.privateComment ?? false);
+  capsuleDraftExpired = false;
+  if (timeCapsule) {
+    if (!canUseTimeCapsule) {
+      capsuleDraftExpired = true;
+      showSubmitMessage(
+        '草稿原为时光胶囊评论，当前无法使用时光胶囊。请先取消时光胶囊确认转为公开后再发布，或联系管理员。'
+      );
+    } else if (!parseLocalDateTimeToIso(capsuleOpenAt).ok) {
+      capsuleDraftExpired = true;
+      showSubmitMessage(
+        '草稿中的时光胶囊开启时间已失效，请重新选择未来开启时间，或取消时光胶囊后再发布。'
+      );
+    }
+  }
   allowNotification = usable?.allowNotification ?? true;
   restoredDraft = hasContent(editorHtml) || Boolean(snippetAnchor);
   editor.setHtml(editorHtml);
@@ -731,7 +799,11 @@ function snapshotDraft(): CommentDraft | undefined {
     ? {
         html,
         snippet: snippetAnchor,
-        privateComment,
+        privateComment: timeCapsule ? false : privateComment,
+        ...(timeCapsule ? { timeCapsule: true } : {}),
+        ...(timeCapsule && capsuleOpenAt.trim()
+          ? { capsuleOpenAt: capsuleOpenAt.trim() }
+          : {}),
         allowNotification,
         ...(media ? { media } : {}),
       }
@@ -889,6 +961,26 @@ async function submitComposer({
     return;
   }
 
+  let resolvedCapsuleIso: string | undefined;
+  if (timeCapsule) {
+    if (!canUseTimeCapsule) {
+      capsuleDraftExpired = true;
+      showSubmitMessage(
+        '当前站点未启用时光胶囊，已阻止提交以避免意外公开。请取消时光胶囊确认公开后再发布。'
+      );
+      return;
+    }
+    const validation = parseLocalDateTimeToIso(capsuleOpenAt);
+    if (!validation.ok) {
+      capsuleDraftExpired = true;
+      showSubmitMessage(validation.message);
+      capsuleInputRef?.focus();
+      return;
+    }
+    capsuleDraftExpired = false;
+    resolvedCapsuleIso = validation.iso;
+  }
+
   const rawContent = editorRef?.getHtml() || editorHtml;
   if (
     [...getImageSrcs(rawContent)].some((src) =>
@@ -943,7 +1035,7 @@ async function submitComposer({
 
   const quote = snippetQuote;
   const anchor = snippetAnchor;
-  const hidden = privateComment;
+  const hidden = Boolean(privateComment || resolvedCapsuleIso);
   // Preparing images may be asynchronous. Keep the original submission target.
   const submit = onSubmit;
   const submittedEventName = createdEventName;
@@ -966,6 +1058,7 @@ async function submitComposer({
         ? `${createSnippetQuoteHtml(quote)}${editorContent}`
         : editorContent,
       hidden,
+      capsuleOpenAt: resolvedCapsuleIso,
       media: media
         ? {
             token: media.token,
@@ -997,7 +1090,8 @@ async function submitComposer({
     captchaDialogOpen = false;
     externalCaptchaStarting = false;
     captchaRefreshKey += 1;
-    showSubmitMessage(resolveSubmitSuccessMessage(result), 'success');
+    const feedback = resolveSubmitFeedback(result, resolvedCapsuleIso);
+    showSubmitMessage(feedback.message, feedback.type);
 
     if (submittedEventName) {
       window.dispatchEvent(new CustomEvent(submittedEventName));
@@ -1159,6 +1253,39 @@ function resolveEmoteMediaLimit(value: number | undefined): number {
   );
 }
 
+function resolveSubmitFeedback(
+  result: unknown,
+  submittedCapsuleIso?: string
+): { message: string; type: 'success' | 'error' } {
+  if (submittedCapsuleIso) {
+    const confirmedOpenAt =
+      result !== null &&
+      typeof result === 'object' &&
+      'capsuleOpenAt' in result &&
+      typeof (result as CommentNextComment).capsuleOpenAt === 'string'
+        ? (result as CommentNextComment).capsuleOpenAt?.trim()
+        : '';
+
+    if (!confirmedOpenAt) {
+      return {
+        message: CAPSULE_UNCONFIRMED_MESSAGE,
+        type: 'error',
+      };
+    }
+
+    const label = formatCapsuleOpenAtLabel(confirmedOpenAt);
+    return {
+      message: `时光胶囊已封存${label ? `（预计 ${label} 开启）` : ''}。${CAPSULE_VISIBILITY_NOTICE}。`,
+      type: 'success',
+    };
+  }
+
+  return {
+    message: resolveSubmitSuccessMessage(result),
+    type: 'success',
+  };
+}
+
 function resolveSubmitSuccessMessage(result: unknown): string {
   if (isPendingReviewComment(result)) {
     return (
@@ -1226,6 +1353,62 @@ async function handleAnonymousEmailBlur(email: string) {
     }
   } catch {
     // QQ nickname lookup is optional; keep manual input available on failure.
+  }
+}
+
+function handleTimeCapsuleToggle(checked: boolean) {
+  if (checked && !canUseTimeCapsule) {
+    return;
+  }
+  timeCapsule = checked;
+  if (checked) {
+    privateComment = false;
+    capsuleDraftExpired = false;
+  } else {
+    capsuleOpenAt = '';
+    capsuleDraftExpired = false;
+  }
+  submitMessage = '';
+  persistDraft();
+}
+
+function handlePrivateToggle(checked: boolean) {
+  privateComment = checked;
+  if (checked) {
+    timeCapsule = false;
+    capsuleOpenAt = '';
+    capsuleDraftExpired = false;
+  }
+  submitMessage = '';
+  persistDraft();
+}
+
+function applyCapsulePreset(offsetMs: number) {
+  capsuleOpenAt = toLocalDateTimeInputValue(Date.now() + offsetMs);
+  capsuleDraftExpired = false;
+  submitMessage = '';
+  persistDraft();
+}
+
+function handleOpenDrawing() {
+  if (!drawingEnabled || isSubmitting || imageUploading) {
+    return;
+  }
+
+  notifyCommentNextModalOpen('drawing');
+  submitMessage = '';
+  drawingDialogOpen = true;
+}
+
+function handleToggleSpoiler() {
+  if (!spoilerEnabled || isSubmitting) {
+    return;
+  }
+
+  submitMessage = '';
+  const result = editorRef?.toggleSpoiler();
+  if (result && !result.changed && result.message) {
+    showSubmitMessage(result.message);
   }
 }
 
@@ -1782,8 +1965,11 @@ function resolveMentionName(
             aiAssistantAvatar={aiConfig?.assistantAvatar}
             aiMentionEnabled={aiMentionEnabled && !aiGenerating}
             {allowImages}
+            enableSpoiler={spoilerEnabled}
             readOnly={isSubmitting}
             onChange={handleEditorChange}
+            onSpoilerStateChange={(active) => (spoilerActive = active)}
+            onSpoilerFeedback={(message) => showSubmitMessage(message)}
             onImagePaste={handleImagePaste}
             onCommandMenuRequest={() => {
               if (!aiWritingEnabled || aiGenerating) {
@@ -1807,6 +1993,87 @@ function resolveMentionName(
             {@render guestFields()}
           </div>
         {/if}
+        {#if timeCapsule && variant === 'comment'}
+          <div
+            class="comment-next-capsule-bar"
+            class:comment-next-capsule-bar-invalid={capsuleDraftExpired || (Boolean(capsuleOpenAt) && capsuleValidation?.ok === false)}
+            role="group"
+            aria-label="时光胶囊开启时间设置"
+          >
+            <div class="comment-next-capsule-bar-head">
+              <span class="comment-next-capsule-bar-title">
+                <CommentNextIcon name="clock" size={14} />
+                <span>时光胶囊</span>
+              </span>
+              <span class="comment-next-capsule-bar-notice">
+                {CAPSULE_VISIBILITY_NOTICE}
+              </span>
+              <button
+                class="comment-next-capsule-cancel"
+                type="button"
+                disabled={isSubmitting}
+                onclick={() => handleTimeCapsuleToggle(false)}
+              >
+                取消胶囊
+              </button>
+            </div>
+
+            {#if canUseTimeCapsule}
+              <div class="comment-next-capsule-controls">
+                <label class="comment-next-capsule-field">
+                  <span class="comment-next-capsule-field-label">开启时间</span>
+                  <input
+                    bind:this={capsuleInputRef}
+                    class="comment-next-capsule-input-dt"
+                    type="datetime-local"
+                    min={capsuleMinInput}
+                    max={capsuleMaxInput}
+                    value={capsuleOpenAt}
+                    disabled={isSubmitting}
+                    aria-label="时光胶囊开启日期和时间"
+                    oninput={(event) => {
+                      capsuleOpenAt = event.currentTarget.value;
+                      capsuleDraftExpired = false;
+                      submitMessage = '';
+                      persistDraft();
+                    }}
+                  />
+                </label>
+
+                <div class="comment-next-capsule-presets" role="group" aria-label="快捷开启时间">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onclick={() => applyCapsulePreset(60 * 60 * 1000)}
+                  >
+                    1 小时后
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onclick={() => applyCapsulePreset(24 * 60 * 60 * 1000)}
+                  >
+                    明天此时
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onclick={() => applyCapsulePreset(7 * 24 * 60 * 60 * 1000)}
+                  >
+                    7 天后
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onclick={() => applyCapsulePreset(30 * 24 * 60 * 60 * 1000)}
+                  >
+                    30 天后
+                  </button>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/if}
         {#if externalCaptchaStarting || submitMessage || restoredDraft}
           <CommentNextNotice
             quiet={restoredDraft && !externalCaptchaStarting && !submitMessage}
@@ -1823,13 +2090,13 @@ function resolveMentionName(
             {allowAnonymous}
             {enablePrivate}
             {privateComment}
+            enableTimeCapsule={canUseTimeCapsule}
+            {timeCapsule}
             notificationConfigurable={settings()?.basic?.allowNotificationConfigurable}
             {allowNotification}
             onNotificationChange={(value) => { allowNotification = value; persistDraft(); }}
-            onPrivateChange={(checked) => {
-              privateComment = checked;
-              persistDraft();
-            }}
+            onPrivateChange={handlePrivateToggle}
+            onTimeCapsuleChange={handleTimeCapsuleToggle}
             submitting={isSubmitting}
             submitDisabled={externalCaptchaStarting}
             submitReady={hasComposerContent}
@@ -1850,6 +2117,9 @@ function resolveMentionName(
             onMentionAssistant={() => editorRef?.mentionAssistant()}
             {showInsertTools}
             {showSubmitArea}
+            enableSpoiler={spoilerEnabled}
+            {spoilerActive}
+            {drawingEnabled}
             {imageUploadEnabled}
             {imageUploading}
             {imageAccept}
@@ -1857,6 +2127,8 @@ function resolveMentionName(
             emotePageSize={emoteConfig?.pageSize}
             onEmoteSelect={handleEmoteSelect}
             onImageUpload={handleImageUpload}
+            onOpenDrawing={handleOpenDrawing}
+            onToggleSpoiler={handleToggleSpoiler}
             onLogin={useIdentityDialog ? () => openIdentityDialog('submit') : handleLogin}
             onCloseCommandMenu={() => {
               isAiPanelOpen = false;
@@ -1876,6 +2148,12 @@ function resolveMentionName(
     </div>
 
     {#if !loading}
+      {#if drawingDialogOpen && drawingEnabled}
+        <CommentNextDrawingDialog
+          onConfirm={handleImageUpload}
+          onClose={() => (drawingDialogOpen = false)}
+        />
+      {/if}
       <CommentNextCaptchaDialog
         open={captchaDialogOpen}
         {baseUrl}
@@ -2003,8 +2281,8 @@ function resolveMentionName(
   .comment-next-composer {
     --comment-next-composer-gutter: 1rem;
     --comment-next-composer-writing-inset: var(--comment-next-composer-gutter);
-    --comment-next-composer-default-height: 6.75rem;
-    --comment-next-composer-default-mobile-height: 6rem;
+    --comment-next-composer-default-height: 5.5rem;
+    --comment-next-composer-default-mobile-height: 4.25rem;
     --comment-next-composer-control-height: 2rem;
     --comment-next-composer-action-padding: 0.4375rem;
     --comment-next-composer-action-inset: 0.75rem;
@@ -2018,7 +2296,7 @@ function resolveMentionName(
 
   .comment-next-reply-composer {
     --comment-next-composer-default-height: 5rem;
-    --comment-next-composer-default-mobile-height: 4.75rem;
+    --comment-next-composer-default-mobile-height: 3.75rem;
   }
 
   .comment-next-composer-embedded {
@@ -2202,18 +2480,146 @@ function resolveMentionName(
     opacity: 0.5;
   }
 
+  .comment-next-capsule-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0 var(--comment-next-composer-gutter) 0.5rem;
+    padding: 0.5625rem 0.75rem;
+    border: 1px solid var(--comment-next-capsule-border-color, rgb(124 58 237 / 0.28));
+    border-radius: 0.6875rem;
+    background: var(--comment-next-capsule-bg-color, rgb(124 58 237 / 0.06));
+  }
+
+  .comment-next-capsule-bar-invalid {
+    border-color: var(--comment-next-error-border-color, rgb(254 202 202 / 0.85));
+    background: var(--comment-next-error-bg-color, rgb(254 242 242 / 0.72));
+  }
+
+  .comment-next-capsule-bar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.625rem;
+  }
+
+  .comment-next-capsule-bar-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--comment-next-capsule-color, #6d28d9);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .comment-next-capsule-bar-notice {
+    flex: 1 1 12rem;
+    color: var(--comment-next-muted-color, #5c6677);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .comment-next-capsule-cancel {
+    padding: 0.1875rem 0.5rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #dfe5ec);
+    border-radius: 0.375rem;
+    background: var(--comment-next-bg-color, #ffffff);
+    color: var(--comment-next-muted-color, #5c6677);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .comment-next-capsule-cancel:hover:not(:disabled) {
+    color: var(--comment-next-text-color, #172033);
+  }
+
+  .comment-next-capsule-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4375rem 0.625rem;
+  }
+
+  .comment-next-capsule-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: 100%;
+  }
+
+  .comment-next-capsule-field-label {
+    color: var(--comment-next-muted-color, #5c6677);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .comment-next-capsule-input-dt {
+    box-sizing: border-box;
+    min-height: 2rem;
+    max-width: 100%;
+    padding: 0.1875rem 0.5rem;
+    border: 1px solid var(--comment-next-field-border-color, #d5dde7);
+    border-radius: 0.4375rem;
+    background: var(--comment-next-field-bg-color, #ffffff);
+    color: var(--comment-next-text-color, #172033);
+    font: inherit;
+    font-size: 0.75rem;
+  }
+
+  .comment-next-capsule-presets {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .comment-next-capsule-presets button {
+    min-height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #dfe5ec);
+    border-radius: 0.375rem;
+    background: var(--comment-next-bg-color, #ffffff);
+    color: var(--comment-next-muted-color, #5c6677);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .comment-next-capsule-presets button:hover:not(:disabled) {
+    border-color: var(--comment-next-capsule-border-color, rgb(124 58 237 / 0.42));
+    color: var(--comment-next-capsule-color, #6d28d9);
+  }
+
+  .comment-next-capsule-input-dt:focus-visible,
+  .comment-next-capsule-cancel:focus-visible,
+  .comment-next-capsule-presets button:focus-visible {
+    outline: 2px solid var(--comment-next-focus-border-color, var(--comment-next-primary-color, #2563eb));
+    outline-offset: 1px;
+  }
+
   @container comment-next-composer (max-width: 36rem) {
     .comment-next-composer-surface {
-      --comment-next-composer-control-height: 2.5rem;
-      --comment-next-composer-action-inset: 0.625rem;
+      --comment-next-composer-control-height: 2.25rem;
+      --comment-next-composer-action-padding: 0.375rem;
+      --comment-next-composer-action-inset: 0.5rem;
       --comment-next-composer-gutter: 0.75rem;
       --comment-next-composer-writing-inset: var(--comment-next-composer-gutter);
+    }
+
+    .comment-next-capsule-bar {
+      margin: 0 0.625rem 0.375rem;
+      padding: 0.5rem 0.625rem;
     }
   }
 
   @container comment-next-composer (max-width: 24rem) {
     .comment-next-composer-surface {
-      --comment-next-composer-action-inset: 0.5rem;
+      --comment-next-composer-action-inset: 0.4375rem;
       --comment-next-composer-tool-width: 2.25rem;
     }
   }

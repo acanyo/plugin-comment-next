@@ -1,4 +1,5 @@
 import type { CommentFeaturedItem } from '../types/featured';
+import { stripSpoilersForPlainText } from '../utils/spoiler';
 
 export type FeaturedContentTone = 'media' | 'short' | 'standard';
 
@@ -82,8 +83,9 @@ export function featuredPostmarkParts(value?: string): {
 
 export function featuredPlainExcerpt(html?: string, maxLength = 34): string {
   if (!html) return '';
-  const hasImage = /<img\b/i.test(html);
-  const text = html
+  const maskedHtml = stripSpoilersForPlainText(html);
+  const hasImage = /<img\b/i.test(maskedHtml);
+  const text = maskedHtml
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<\/p\s*>/gi, ' ')
@@ -108,11 +110,12 @@ export function featuredPlainExcerpt(html?: string, maxLength = 34): string {
 
 export function classifyFeaturedContent(html?: string): FeaturedContentTone {
   if (!html) return 'standard';
-  const hasMedia = /<(?:img|picture|video|svg)\b/i.test(html);
+  const maskedHtml = stripSpoilersForPlainText(html);
+  const hasMedia = /<(?:img|picture|video|svg)\b/i.test(maskedHtml);
   const hasBlockStructure = /<(?:pre|code|blockquote|ul|ol|table|hr)\b/i.test(
-    html
+    maskedHtml
   );
-  const plainText = html
+  const plainText = maskedHtml
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')

@@ -26,6 +26,8 @@ const {
   allowAnonymous = true,
   enablePrivate = true,
   privateComment = false,
+  enableTimeCapsule = false,
+  timeCapsule = false,
   notificationConfigurable = false,
   allowNotification = true,
   onNotificationChange = () => {},
@@ -49,6 +51,9 @@ const {
   aiHasReplyTarget = false,
   showInsertTools = true,
   showSubmitArea = true,
+  enableSpoiler = true,
+  spoilerActive = false,
+  drawingEnabled = false,
   imageUploadEnabled = false,
   imageUploading = false,
   imageAccept = 'image/*',
@@ -61,14 +66,19 @@ const {
   onMentionAssistant = () => {},
   onEmoteSelect = () => {},
   onImageUpload = () => {},
+  onOpenDrawing = () => {},
+  onToggleSpoiler = () => {},
   onLogin = () => {},
   onPrivateChange = () => {},
+  onTimeCapsuleChange = () => {},
 }: {
   commandMenuOpen?: boolean;
   loggedIn?: boolean;
   allowAnonymous?: boolean;
   enablePrivate?: boolean;
   privateComment?: boolean;
+  enableTimeCapsule?: boolean;
+  timeCapsule?: boolean;
   notificationConfigurable?: boolean;
   allowNotification?: boolean;
   onNotificationChange?: (value: boolean) => void;
@@ -92,6 +102,9 @@ const {
   aiHasReplyTarget?: boolean;
   showInsertTools?: boolean;
   showSubmitArea?: boolean;
+  enableSpoiler?: boolean;
+  spoilerActive?: boolean;
+  drawingEnabled?: boolean;
   imageUploadEnabled?: boolean;
   imageUploading?: boolean;
   imageAccept?: string;
@@ -104,15 +117,24 @@ const {
   onMentionAssistant?: () => void;
   onEmoteSelect?: (item: CommentNextEmoteItem) => void;
   onImageUpload?: (file: File) => Promise<void> | void;
+  onOpenDrawing?: () => void;
+  onToggleSpoiler?: () => void;
   onLogin?: () => void;
   onPrivateChange?: (checked: boolean) => void;
+  onTimeCapsuleChange?: (checked: boolean) => void;
 } = $props();
 
 const settings = useWidgetSettings();
+const footerId = $props.id();
+const NARROW_COMPOSER_WIDTH_PX = 576;
+const ULTRA_NARROW_COMPOSER_WIDTH_PX = 316;
+
 const insertTools = [
-  { key: 'smile', icon: 'smile', title: '表情' },
-  { key: 'image', icon: 'image', title: '图片' },
-  { key: 'at', icon: 'at', title: '@ 提及' },
+  { key: 'smile', icon: 'smile', title: '表情', trayLabel: '表情' },
+  { key: 'image', icon: 'image', title: '图片', trayLabel: '图片' },
+  { key: 'drawing', icon: 'brush', title: '手绘涂鸦', trayLabel: '涂鸦' },
+  { key: 'spoiler', icon: 'eyeOff', title: '防剧透', trayLabel: '防剧透' },
+  { key: 'at', icon: 'at', title: '@ 提及', trayLabel: '@' },
 ];
 
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
@@ -120,7 +142,14 @@ let footerElement = $state<HTMLDivElement | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let aiButtonElement = $state<HTMLButtonElement | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
+let moreButtonElement = $state<HTMLButtonElement | undefined>();
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
+let moreTrayElement = $state<HTMLDivElement | undefined>();
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let imageInputElement = $state<HTMLInputElement | undefined>();
+let composerWidth = $state(0);
+let moreTrayOpen = $state(false);
+let lastMoreTriggerPointer = false;
 let emotePanelOpen = $state(false);
 let mentionPanelOpen = $state(false);
 let mentionPanelStyle = $state('');
@@ -131,6 +160,12 @@ let emotePreview = $state<CommentNextEmotePreviewState | undefined>();
 let aiPanelStyle = $state('');
 let aiPanelHeight = $state(340);
 
+const narrowToolbar = $derived(
+  composerWidth > 0 && composerWidth <= NARROW_COMPOSER_WIDTH_PX
+);
+const ultraNarrowToolbar = $derived(
+  composerWidth > 0 && composerWidth <= ULTRA_NARROW_COMPOSER_WIDTH_PX
+);
 const hasEmotePacks = $derived(emotePacks.some((pack) => pack.items.length));
 const visibleInsertTools = $derived(
   insertTools.filter((tool) => {
@@ -150,12 +185,80 @@ const visibleInsertTools = $derived(
       return showInsertTools && (imageUploadEnabled || imageUploading);
     }
 
+    if (tool.key === 'drawing') {
+      return showInsertTools && drawingEnabled;
+    }
+
+    if (tool.key === 'spoiler') {
+      return showInsertTools && enableSpoiler;
+    }
+
     return true;
   })
 );
+const primaryInsertTools = $derived(
+  narrowToolbar
+    ? visibleInsertTools.filter((tool) =>
+        ultraNarrowToolbar
+          ? tool.key === 'smile'
+          : tool.key === 'smile' || tool.key === 'image'
+      )
+    : visibleInsertTools
+);
+const secondaryInsertTools = $derived(
+  narrowToolbar
+    ? visibleInsertTools.filter((tool) =>
+        ultraNarrowToolbar
+          ? tool.key !== 'smile'
+          : tool.key !== 'smile' && tool.key !== 'image'
+      )
+    : []
+);
+const canToggleTimeCapsule = $derived(
+  enableTimeCapsule && variant === 'comment' && (loggedIn || allowAnonymous)
+);
+const canTogglePrivate = $derived(
+  enablePrivate && (loggedIn || allowAnonymous)
+);
+const hasPublishingOptions = $derived(
+  showSubmitArea &&
+    Boolean(
+      notificationConfigurable || canToggleTimeCapsule || canTogglePrivate
+    )
+);
+const hasSecondaryTools = $derived(
+  narrowToolbar &&
+    (secondaryInsertTools.length > 0 || showAi || hasPublishingOptions)
+);
+const hasActiveSecondaryState = $derived(
+  Boolean(
+    privateComment ||
+      timeCapsule ||
+      spoilerActive ||
+      (notificationConfigurable && !allowNotification)
+  )
+);
+const showActiveStateBar = $derived(
+  narrowToolbar &&
+    !moreTrayOpen &&
+    Boolean(
+      privateComment ||
+        (notificationConfigurable && !allowNotification) ||
+        spoilerActive
+    )
+);
 const hasVisibleInsertTools = $derived(visibleInsertTools.length > 0);
-const hasTools = $derived(hasVisibleInsertTools || showAi);
+const hasTools = $derived(
+  hasVisibleInsertTools || showAi || (narrowToolbar && hasPublishingOptions)
+);
 onMount(() => {
+  const updateWidth = (width: number) => {
+    const normalized = Number.isFinite(width) && width > 0 ? width : 0;
+    if (normalized !== composerWidth) {
+      composerWidth = normalized;
+    }
+  };
+
   const handleViewportChange = () => {
     if (emotePanelOpen) {
       void updateEmotePanelPosition();
@@ -174,6 +277,7 @@ onMount(() => {
       return;
     }
 
+    moreTrayOpen = false;
     mentionPanelOpen = false;
     if (emotePanelOpen) {
       emotePanelOpen = false;
@@ -192,21 +296,36 @@ onMount(() => {
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
+      const hadMoreTray = moreTrayOpen;
+      moreTrayOpen = false;
       emotePanelOpen = false;
       mentionPanelOpen = false;
       onCloseCommandMenu();
+      if (hadMoreTray) {
+        moreButtonElement?.focus({ preventScroll: true });
+      }
     }
   };
   const handleModalOpen = () => {
+    moreTrayOpen = false;
     emotePanelOpen = false;
     mentionPanelOpen = false;
     onCloseCommandMenu();
   };
 
-  const composer = footerElement?.closest('form');
+  const composer = footerElement?.closest('form') ?? footerElement;
+  if (composer) {
+    updateWidth(composer.getBoundingClientRect().width);
+  }
   const observer =
     composer && typeof ResizeObserver === 'function'
-      ? new ResizeObserver(handleViewportChange)
+      ? new ResizeObserver((entries) => {
+          const entry = entries[0];
+          const width =
+            entry?.contentRect?.width || composer.getBoundingClientRect().width;
+          updateWidth(width);
+          handleViewportChange();
+        })
       : undefined;
   if (composer) observer?.observe(composer);
   document.addEventListener('pointerdown', handlePointerDown, true);
@@ -223,6 +342,12 @@ onMount(() => {
     window.removeEventListener('resize', handleViewportChange);
     window.removeEventListener('scroll', handleViewportChange, true);
   };
+});
+
+$effect(() => {
+  if (!narrowToolbar || !hasSecondaryTools) {
+    moreTrayOpen = false;
+  }
 });
 
 $effect(() => {
@@ -247,7 +372,29 @@ $effect(() => {
   aiPanelStyle = '';
 });
 
+async function handleToggleMoreTray(event: MouseEvent) {
+  const openedByPointer = lastMoreTriggerPointer || event.detail > 0;
+  lastMoreTriggerPointer = false;
+  if (!hasSecondaryTools) return;
+  emotePanelOpen = false;
+  mentionPanelOpen = false;
+  if (commandMenuOpen) {
+    onCloseCommandMenu();
+  }
+  const nextOpen = !moreTrayOpen;
+  moreTrayOpen = nextOpen;
+  if (nextOpen && !openedByPointer) {
+    await tick();
+    if (!moreTrayOpen || !moreTrayElement) return;
+    const firstFocusable = moreTrayElement.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled)'
+    );
+    firstFocusable?.focus({ preventScroll: true });
+  }
+}
+
 function handleQuickActionClick() {
+  moreTrayOpen = false;
   emotePanelOpen = false;
   mentionPanelOpen = false;
   aiPanelHeight = 340;
@@ -261,6 +408,7 @@ function handleInsertToolClick(key: string) {
   }
 
   if (key === 'at') {
+    moreTrayOpen = false;
     emotePanelOpen = false;
     mentionPanelOpen = !mentionPanelOpen;
     if (mentionPanelOpen) void updateMentionPickerPosition();
@@ -274,6 +422,7 @@ function handleInsertToolClick(key: string) {
       return;
     }
 
+    moreTrayOpen = false;
     emotePanelOpen = !emotePanelOpen;
 
     return;
@@ -284,8 +433,27 @@ function handleInsertToolClick(key: string) {
       return;
     }
 
+    moreTrayOpen = false;
     emotePanelOpen = false;
     imageInputElement?.click();
+    return;
+  }
+
+  if (key === 'drawing') {
+    if (!drawingEnabled || imageUploading) {
+      return;
+    }
+
+    moreTrayOpen = false;
+    emotePanelOpen = false;
+    onOpenDrawing();
+    return;
+  }
+
+  if (key === 'spoiler') {
+    moreTrayOpen = false;
+    emotePanelOpen = false;
+    onToggleSpoiler();
   }
 }
 
@@ -321,6 +489,10 @@ function isInsertToolDisabled(key: string): boolean {
 
   if (key === 'image') {
     return !imageUploadEnabled || imageUploading;
+  }
+
+  if (key === 'drawing') {
+    return !drawingEnabled || imageUploading;
   }
 
   return false;
@@ -394,23 +566,29 @@ async function updateEmotePanelPosition() {
 
 async function updateMentionPickerPosition() {
   await tick();
-  const button = footerElement?.querySelector('[data-comment-next-tool="at"]');
-  if (!button) return;
+  const anchor =
+    footerElement?.querySelector('[data-comment-next-tool="at"]') ??
+    moreButtonElement ??
+    footerElement;
+  if (!anchor) return;
   mentionPanelStyle = anchoredPanelStyle(
-    button.getBoundingClientRect(),
+    anchor.getBoundingClientRect(),
     344,
     84
   );
 }
 
 async function updateAiPanelPosition(height = aiPanelHeight) {
-  if (typeof window === 'undefined' || !aiButtonElement) {
+  if (typeof window === 'undefined') {
     return;
   }
 
   await tick();
 
-  const trigger = aiButtonElement;
+  const trigger =
+    (aiButtonElement?.isConnected ? aiButtonElement : undefined) ??
+    (moreButtonElement?.isConnected ? moreButtonElement : undefined) ??
+    footerElement;
 
   if (!trigger?.isConnected) {
     return;
@@ -439,194 +617,551 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 }
 </script>
 
+{#snippet publishingOptionControls(inTray: boolean)}
+  {#if notificationConfigurable}
+    <CommentNextTooltip
+      text={allowNotification ? '有新回复时发送通知（点击关闭）' : '已关闭回复通知（点击开启）'}
+      align="end"
+      disabled={inTray}
+    >
+      <label
+        class="comment-next-notification-option"
+        class:comment-next-tray-option={inTray}
+      >
+        <input
+          class="comment-next-notification-input"
+          type="checkbox"
+          name="allowNotification"
+          aria-label="接收回复通知"
+          checked={allowNotification}
+          disabled={submitting}
+          onchange={(event) => onNotificationChange(event.currentTarget.checked)}
+        />
+        <span
+          class="comment-next-notification-chip"
+          class:comment-next-tray-chip={inTray}
+        >
+          <CommentNextIcon name={allowNotification ? 'bell' : 'bellOff'} size={15} />
+          <span class="comment-next-notification-label">
+            {inTray ? (allowNotification ? '回复通知' : '已关通知') : '通知'}
+          </span>
+        </span>
+      </label>
+    </CommentNextTooltip>
+  {/if}
+  {#if canToggleTimeCapsule}
+    <CommentNextTooltip
+      text="设定未来时间自动开启，开启前仅本人（登录）和管理员可见"
+      align="end"
+      disabled={inTray}
+    >
+      <label
+        class="comment-next-capsule-option"
+        class:comment-next-tray-option={inTray}
+      >
+        <input
+          class="comment-next-capsule-input"
+          type="checkbox"
+          name="timeCapsule"
+          aria-label="时光胶囊"
+          checked={timeCapsule}
+          disabled={submitting}
+          onchange={(event) => onTimeCapsuleChange(event.currentTarget.checked)}
+        />
+        <span
+          class="comment-next-capsule-chip"
+          class:comment-next-tray-chip={inTray}
+        >
+          <CommentNextIcon name="clock" size={15} />
+          <span class="comment-next-capsule-label">
+            {inTray ? '时光胶囊' : '胶囊'}
+          </span>
+        </span>
+      </label>
+    </CommentNextTooltip>
+  {/if}
+  {#if canTogglePrivate}
+    <CommentNextTooltip
+      text={variant === 'reply' ? '私密回复对管理员和已登录的当事人可见' : loggedIn ? '仅自己和管理员可见' : '仅管理员可见'}
+      align="end"
+      disabled={inTray}
+    >
+      <label
+        class="comment-next-private-option"
+        class:comment-next-tray-option={inTray}
+      >
+        <input
+          class="comment-next-private-input"
+          type="checkbox"
+          name="hidden"
+          aria-label="私密评论"
+          checked={privateComment}
+          disabled={submitting}
+          onchange={(event) => onPrivateChange(event.currentTarget.checked)}
+        />
+        <span
+          class="comment-next-private-chip"
+          class:comment-next-tray-chip={inTray}
+        >
+          <CommentNextIcon name={privateComment ? 'lock' : 'unlock'} size={15} />
+          <span class="comment-next-private-label">
+            {inTray ? (variant === 'reply' ? '私密回复' : '私密评论') : '私密'}
+          </span>
+        </span>
+      </label>
+    </CommentNextTooltip>
+  {/if}
+{/snippet}
+
 {#if identity || hasTools || showSubmitArea}
-  <div bind:this={footerElement} class="comment-next-footer comment-next-composer-action-row">
-    {#if identity || hasTools}
-      <div class="comment-next-footer-left">
-        {#if identity}
-          <div class="comment-next-footer-identity">{@render identity()}</div>
+  <div
+    bind:this={footerElement}
+    class="comment-next-footer-shell"
+    class:comment-next-footer-shell-narrow={narrowToolbar}
+  >
+    {#if imageUploadEnabled || imageUploading}
+      <input
+        bind:this={imageInputElement}
+        type="file"
+        accept={imageAccept}
+        hidden
+        disabled={submitting || aiLoading}
+        onchange={handleImageFileChange}
+      />
+    {/if}
+
+    {#if emotePanelOpen && hasEmotePacks}
+      <CommentNextEmotePanel
+        panelStyle={emotePanelStyle}
+        packs={emotePacks}
+        pageSize={emotePageSize}
+        selectedItemId={selectedEmoteId}
+        onSelect={handleEmoteSelect}
+        onPreviewChange={(entry) => (emotePreview = entry)}
+      />
+    {/if}
+
+    {#if emotePreview}
+      <CommentNextEmotePreview
+        item={emotePreview.item}
+        packName={emotePreview.packName}
+        style={emotePreview.style}
+      />
+    {/if}
+
+    {#if mentionPanelOpen && showMention}
+      <div use:openTopLayer class="comment-next-mention-picker" style={mentionPanelStyle} role="listbox" aria-label="AI 助手候选">
+        <CommentNextMentionOption
+          mentionName={aiAssistantMentionName || `@${aiAssistantName}`}
+          avatar={aiAssistantAvatar}
+          onSelect={() => {
+            mentionPanelOpen = false;
+            onMentionAssistant();
+          }}
+        />
+      </div>
+    {/if}
+
+    {#if showAi && commandMenuOpen}
+      <CommentNextAiPanel
+        activeMode={aiMode}
+        loading={aiLoading}
+        {variant}
+        assistantName={aiAssistantName}
+        panelStyle={aiPanelStyle}
+        hasContent={aiHasContent}
+        hasSubject={aiHasSubject}
+        hasReplyTarget={aiHasReplyTarget}
+        onHeightChange={(height) => (aiPanelHeight = height)}
+        onGenerate={handleCommandModeSelect}
+        onClose={() => {
+          onCloseCommandMenu();
+          (aiButtonElement?.isConnected ? aiButtonElement : moreButtonElement)?.focus({
+            preventScroll: true,
+          });
+        }}
+      />
+    {/if}
+
+    {#if showActiveStateBar}
+      <div class="comment-next-active-states" role="status" aria-live="polite">
+        {#if privateComment}
+          <button
+            class="comment-next-active-state-chip comment-next-active-state-chip-private"
+            type="button"
+            disabled={submitting}
+            aria-label={variant === 'reply' ? '取消私密回复' : '取消私密评论'}
+            onclick={() => onPrivateChange(false)}
+          >
+            <CommentNextIcon name="lock" size={12} />
+            <span>{variant === 'reply' ? '私密回复' : '私密评论'}</span>
+            <CommentNextIcon name="x" size={12} />
+          </button>
         {/if}
-        {#if hasTools}
-          <div class="comment-next-footer-tools">
-            {#if hasVisibleInsertTools}
-              <div class="comment-next-insert-tools-region">
-                {#if emotePanelOpen && hasEmotePacks}
-                  <CommentNextEmotePanel
-                    panelStyle={emotePanelStyle}
-                    packs={emotePacks}
-                    pageSize={emotePageSize}
-                    selectedItemId={selectedEmoteId}
-                    onSelect={handleEmoteSelect}
-                    onPreviewChange={(entry) => (emotePreview = entry)}
-                  />
-                {/if}
+        {#if notificationConfigurable && !allowNotification}
+          <button
+            class="comment-next-active-state-chip"
+            type="button"
+            disabled={submitting}
+            aria-label="恢复接收回复通知"
+            onclick={() => onNotificationChange(true)}
+          >
+            <CommentNextIcon name="bellOff" size={12} />
+            <span>已关通知</span>
+            <CommentNextIcon name="x" size={12} />
+          </button>
+        {/if}
+        {#if spoilerActive}
+          <button
+            class="comment-next-active-state-chip"
+            type="button"
+            disabled={submitting || aiLoading}
+            aria-label="取消防剧透标记"
+            onpointerdown={(event) => event.preventDefault()}
+            onclick={onToggleSpoiler}
+          >
+            <CommentNextIcon name="eyeOff" size={12} />
+            <span>防剧透</span>
+            <CommentNextIcon name="x" size={12} />
+          </button>
+        {/if}
+      </div>
+    {/if}
 
-                <div class="comment-next-insert-tools" role="group" aria-label="插入工具栏">
-                  {#if imageUploadEnabled || imageUploading}
-                    <input
-                      bind:this={imageInputElement}
-                      type="file"
-                      accept={imageAccept}
-                      hidden
-                      disabled={submitting || aiLoading}
-                      onchange={handleImageFileChange}
-                    />
-                  {/if}
-                  {#each visibleInsertTools as tool (tool.key)}
-                    <CommentNextTooltip text={tool.title} disabled={tool.key === 'at' && mentionPanelOpen}>
-                      <button
-                        class:comment-next-tool-button-active={(tool.key === 'smile' && emotePanelOpen) || (tool.key === 'image' && imageUploading)}
-                        class="comment-next-tool-button"
-                        type="button"
-                        data-comment-next-tool={tool.key}
-                        aria-label={tool.key === 'at' ? `@${aiAssistantName}，邀请助手回复` : tool.title}
-                        aria-expanded={tool.key === 'smile' ? emotePanelOpen : tool.key === 'at' ? mentionPanelOpen : undefined}
-                        aria-haspopup={tool.key === 'at' ? 'listbox' : undefined}
-                        aria-busy={tool.key === 'image' && imageUploading ? true : undefined}
-                        disabled={isInsertToolDisabled(tool.key)}
-                        onpointerdown={(event) => {
-                          if (tool.key === 'at') event.preventDefault();
-                        }}
-                        onclick={() => handleInsertToolClick(tool.key)}
-                      >
-                        <CommentNextIcon name={tool.key === 'image' && imageUploading ? 'loader' : tool.icon} size={17} />
-                      </button>
-                    </CommentNextTooltip>
-                  {/each}
-                </div>
-              </div>
-              {#if emotePreview}
-                <CommentNextEmotePreview
-                  item={emotePreview.item}
-                  packName={emotePreview.packName}
-                  style={emotePreview.style}
-                />
-              {/if}
-            {/if}
-
-            {#if mentionPanelOpen && showMention}
-              <div use:openTopLayer class="comment-next-mention-picker" style={mentionPanelStyle} role="listbox" aria-label="AI 助手候选">
-                <CommentNextMentionOption
-                  mentionName={aiAssistantMentionName || `@${aiAssistantName}`}
-                  avatar={aiAssistantAvatar}
-                  onSelect={() => {
-                    mentionPanelOpen = false;
-                    onMentionAssistant();
-                  }}
-                />
-              </div>
-            {/if}
+    {#if narrowToolbar && moreTrayOpen && hasSecondaryTools}
+      <div
+        bind:this={moreTrayElement}
+        id={`${footerId}-more-tray`}
+        class="comment-next-more-tray"
+        role="region"
+        aria-label="更多写作与发布工具"
+      >
+        {#if secondaryInsertTools.length > 0 || showAi}
+          <div class="comment-next-more-tray-group" role="group" aria-label="扩展工具">
+            {#each secondaryInsertTools as tool (tool.key)}
+              <button
+                class:comment-next-tray-tool-active={(tool.key === 'image' && imageUploading) || (tool.key === 'spoiler' && spoilerActive)}
+                class="comment-next-tray-tool"
+                type="button"
+                data-comment-next-tool={tool.key}
+                aria-label={tool.key === 'at' ? `@${aiAssistantName}，邀请助手回复` : tool.key === 'spoiler' ? (spoilerActive ? '取消剧透标记' : '设为防剧透') : tool.title}
+                aria-pressed={tool.key === 'spoiler' ? spoilerActive : undefined}
+                aria-expanded={tool.key === 'at' ? mentionPanelOpen : undefined}
+                aria-haspopup={tool.key === 'at' ? 'listbox' : undefined}
+                aria-busy={tool.key === 'image' && imageUploading ? true : undefined}
+                disabled={isInsertToolDisabled(tool.key)}
+                onpointerdown={(event) => {
+                  if (tool.key === 'at' || tool.key === 'spoiler') {
+                    event.preventDefault();
+                  }
+                }}
+                onclick={() => handleInsertToolClick(tool.key)}
+              >
+                <CommentNextIcon name={tool.key === 'image' && imageUploading ? 'loader' : tool.icon} size={15} />
+                <span>{tool.key === 'at' ? `@${aiAssistantName}` : tool.trayLabel}</span>
+              </button>
+            {/each}
 
             {#if showAi}
-              <div class="comment-next-quick-actions">
-                {#if commandMenuOpen}
-                  <CommentNextAiPanel
-                    activeMode={aiMode}
-                    loading={aiLoading}
-                    {variant}
-                    assistantName={aiAssistantName}
-                    panelStyle={aiPanelStyle}
-                    hasContent={aiHasContent}
-                    hasSubject={aiHasSubject}
-                    hasReplyTarget={aiHasReplyTarget}
-                    onHeightChange={(height) => (aiPanelHeight = height)}
-                    onGenerate={handleCommandModeSelect}
-                    onClose={() => {
-                      onCloseCommandMenu();
-                      aiButtonElement?.focus({ preventScroll: true });
-                    }}
-                  />
-                {/if}
-
-                <button
-                  bind:this={aiButtonElement}
-                  class:comment-next-quick-button-active={commandMenuOpen}
-                  class="comment-next-quick-button"
-                  type="button"
-                  aria-label={aiLabel}
-                  title={aiLabel}
-                  aria-haspopup="dialog"
-                  aria-expanded={commandMenuOpen}
-                  disabled={submitting || aiLoading}
-                  onclick={handleQuickActionClick}
-                >
-                  <CommentNextIcon name="sparkle" size={16} />
-                  <span>{aiLabel}</span>
-                </button>
-              </div>
+              <button
+                bind:this={aiButtonElement}
+                class:comment-next-tray-tool-active={commandMenuOpen}
+                class="comment-next-tray-tool comment-next-tray-tool-ai"
+                type="button"
+                aria-label={aiLabel}
+                aria-haspopup="dialog"
+                aria-expanded={commandMenuOpen}
+                disabled={submitting || aiLoading}
+                onclick={handleQuickActionClick}
+              >
+                <CommentNextIcon name="sparkle" size={15} />
+                <span>{aiLabel}</span>
+              </button>
             {/if}
+          </div>
+        {/if}
+
+        {#if hasPublishingOptions}
+          <div class="comment-next-more-tray-group comment-next-more-tray-options" role="group" aria-label="发布选项">
+            {@render publishingOptionControls(true)}
           </div>
         {/if}
       </div>
     {/if}
 
-    {#if showSubmitArea}
-      <div class="comment-next-submit-area">
-        {#if notificationConfigurable}
-          <CommentNextTooltip
-            text={allowNotification ? '有新回复时发送通知（点击关闭）' : '已关闭回复通知（点击开启）'}
-            align="end"
-          >
-            <label class="comment-next-notification-option">
-              <input
-                class="comment-next-notification-input"
-                type="checkbox"
-                name="allowNotification"
-                aria-label="接收回复通知"
-                checked={allowNotification}
-                disabled={submitting}
-                onchange={(event) => onNotificationChange(event.currentTarget.checked)}
-              />
-              <span class="comment-next-notification-chip">
-                <CommentNextIcon name={allowNotification ? 'bell' : 'bellOff'} size={15} />
-                <span class="comment-next-notification-label">通知</span>
-              </span>
-            </label>
-          </CommentNextTooltip>
-        {/if}
-        {#if enablePrivate && (loggedIn || allowAnonymous)}
-          <CommentNextTooltip text={variant === 'reply' ? '私密回复对管理员和已登录的当事人可见' : loggedIn ? '仅自己和管理员可见' : '仅管理员可见'} align="end">
-            <label class="comment-next-private-option">
-              <input
-                class="comment-next-private-input"
-                type="checkbox"
-                name="hidden"
-                aria-label="私密评论"
-                checked={privateComment}
-                disabled={submitting}
-                onchange={(event) => onPrivateChange(event.currentTarget.checked)}
-              />
-              <span class="comment-next-private-chip">
-                <CommentNextIcon name={privateComment ? 'lock' : 'unlock'} size={15} />
-                <span class="comment-next-private-label">私密</span>
-              </span>
-            </label>
-          </CommentNextTooltip>
-        {/if}
+    <div
+      class="comment-next-footer comment-next-composer-action-row"
+      class:comment-next-footer-narrow={narrowToolbar}
+    >
+      {#if identity || hasTools}
+        <div class="comment-next-footer-left">
+          {#if identity}
+            <div class="comment-next-footer-identity">{@render identity()}</div>
+          {/if}
+          {#if hasTools}
+            <div class="comment-next-footer-tools">
+              {#if primaryInsertTools.length > 0 || hasSecondaryTools}
+                <div class="comment-next-insert-tools-region">
+                  <div class="comment-next-insert-tools" role="group" aria-label="插入工具栏">
+                    {#each primaryInsertTools as tool (tool.key)}
+                      <CommentNextTooltip
+                        text={tool.key === 'spoiler' ? (spoilerActive ? '取消剧透标记 (Ctrl/⌘+Shift+S)' : '将选中内容设为防剧透 (Ctrl/⌘+Shift+S)') : tool.title}
+                        disabled={narrowToolbar || (tool.key === 'at' && mentionPanelOpen)}
+                      >
+                        <button
+                          class:comment-next-tool-button-active={(tool.key === 'smile' && emotePanelOpen) || (tool.key === 'image' && imageUploading) || (tool.key === 'spoiler' && spoilerActive)}
+                          class="comment-next-tool-button"
+                          type="button"
+                          data-comment-next-tool={tool.key}
+                          aria-label={tool.key === 'at' ? `@${aiAssistantName}，邀请助手回复` : tool.key === 'spoiler' ? (spoilerActive ? '取消剧透标记' : '设为防剧透') : tool.title}
+                          aria-pressed={tool.key === 'spoiler' ? spoilerActive : undefined}
+                          aria-expanded={tool.key === 'smile' ? emotePanelOpen : tool.key === 'at' ? mentionPanelOpen : undefined}
+                          aria-haspopup={tool.key === 'at' ? 'listbox' : undefined}
+                          aria-busy={tool.key === 'image' && imageUploading ? true : undefined}
+                          disabled={isInsertToolDisabled(tool.key)}
+                          onpointerdown={(event) => {
+                            if (tool.key === 'at' || tool.key === 'spoiler') {
+                              event.preventDefault();
+                            }
+                          }}
+                          onclick={() => handleInsertToolClick(tool.key)}
+                        >
+                          <CommentNextIcon name={tool.key === 'image' && imageUploading ? 'loader' : tool.icon} size={17} />
+                        </button>
+                      </CommentNextTooltip>
+                    {/each}
 
-        <button
-          class="comment-next-submit-button"
-          class:comment-next-submit-button-ready={submitReady || (!loggedIn && !allowAnonymous)}
-          type={!loggedIn && !allowAnonymous ? 'button' : 'submit'}
-          title={!loggedIn && !allowAnonymous ? loginLabel : `${submitLabel} (Ctrl/⌘ + Enter)`}
-          disabled={submitting || submitDisabled}
-          aria-busy={submitting || submitDisabled || undefined}
-          onclick={!loggedIn && !allowAnonymous ? onLogin : undefined}
-        >
-          <span>{!loggedIn && !allowAnonymous ? loginLabel : submitLabel}</span>
-          <span class="comment-next-submit-icon" class:comment-next-loading-icon={submitting || submitDisabled}>
-            <CommentNextIcon
-              name={submitting || submitDisabled ? 'loader' : !loggedIn && !allowAnonymous ? 'login' : 'send'}
-              size={14}
-            />
-          </span>
-        </button>
-      </div>
-    {/if}
+                    {#if hasSecondaryTools}
+                      <button
+                        bind:this={moreButtonElement}
+                        class="comment-next-tool-button comment-next-more-tools-button"
+                        class:comment-next-tool-button-active={moreTrayOpen}
+                        class:comment-next-more-tools-has-active={hasActiveSecondaryState && !moreTrayOpen}
+                        type="button"
+                        data-comment-next-tool="more"
+                        aria-label={moreTrayOpen ? '收起更多工具' : '更多工具'}
+                        aria-expanded={moreTrayOpen}
+                        aria-controls={`${footerId}-more-tray`}
+                        disabled={submitting || aiLoading}
+                        onpointerdown={(event) => {
+                          lastMoreTriggerPointer = true;
+                          event.preventDefault();
+                        }}
+                        onclick={handleToggleMoreTray}
+                      >
+                        <span class="comment-next-more-tools-icon" class:comment-next-more-tools-icon-open={moreTrayOpen}>
+                          <CommentNextIcon name="plus" size={17} />
+                        </span>
+                      </button>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+
+              {#if showAi && !narrowToolbar}
+                <div class="comment-next-quick-actions">
+                  <button
+                    bind:this={aiButtonElement}
+                    class:comment-next-quick-button-active={commandMenuOpen}
+                    class="comment-next-quick-button"
+                    type="button"
+                    aria-label={aiLabel}
+                    title={aiLabel}
+                    aria-haspopup="dialog"
+                    aria-expanded={commandMenuOpen}
+                    disabled={submitting || aiLoading}
+                    onclick={handleQuickActionClick}
+                  >
+                    <CommentNextIcon name="sparkle" size={16} />
+                    <span>{aiLabel}</span>
+                  </button>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      {#if showSubmitArea}
+        <div class="comment-next-submit-area">
+          {#if !narrowToolbar}
+            {@render publishingOptionControls(false)}
+          {/if}
+
+          <button
+            class="comment-next-submit-button"
+            class:comment-next-submit-button-ready={submitReady || (!loggedIn && !allowAnonymous)}
+            type={!loggedIn && !allowAnonymous ? 'button' : 'submit'}
+            title={!loggedIn && !allowAnonymous ? loginLabel : `${submitLabel} (Ctrl/⌘ + Enter)`}
+            disabled={submitting || submitDisabled}
+            aria-busy={submitting || submitDisabled || undefined}
+            onclick={!loggedIn && !allowAnonymous ? onLogin : undefined}
+          >
+            <span>{!loggedIn && !allowAnonymous ? loginLabel : submitLabel}</span>
+            <span class="comment-next-submit-icon" class:comment-next-loading-icon={submitting || submitDisabled}>
+              <CommentNextIcon
+                name={submitting || submitDisabled ? 'loader' : !loggedIn && !allowAnonymous ? 'login' : 'send'}
+                size={14}
+              />
+            </span>
+          </button>
+        </div>
+      {/if}
+    </div>
   </div>
 {/if}
 
 <style>
+  .comment-next-footer-shell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .comment-next-active-states {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0 0.625rem 0.5rem;
+  }
+
+  .comment-next-active-state-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 1.625rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #dfe5ec);
+    border-radius: 9999px;
+    background: var(--comment-next-pill-bg-color, #f3f5f8);
+    color: var(--comment-next-text-color, #172033);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 560;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .comment-next-active-state-chip-private {
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 30%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-tint) 65%, transparent);
+    color: var(--comment-next-composer-action-ink);
+  }
+
+  .comment-next-active-state-chip:focus-visible {
+    outline: 2px solid var(--comment-next-composer-accent);
+    outline-offset: 1px;
+  }
+
+  .comment-next-more-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.5625rem 0.625rem;
+    border-block-start: 1px solid color-mix(in srgb, var(--comment-next-composer-rule) 82%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--comment-next-composer-rail-bg) 72%,
+      var(--comment-next-composer-background)
+    );
+  }
+
+  .comment-next-more-tray-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .comment-next-more-tray-options {
+    padding-block-start: 0.375rem;
+    border-block-start: 1px dashed color-mix(in srgb, var(--comment-next-composer-rule) 78%, transparent);
+  }
+
+  .comment-next-tray-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3125rem;
+    min-height: 2.25rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #e3e9f0);
+    border-radius: 0.5625rem;
+    background: var(--comment-next-composer-background);
+    color: var(--comment-next-text-color, #172033);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 560;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .comment-next-tray-tool:hover:not(:disabled) {
+    background: var(--comment-next-control-hover-bg-color, #eef2f4);
+  }
+
+  .comment-next-tray-tool:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
+  .comment-next-tray-tool-ai :global(.comment-next-icon) {
+    color: var(--comment-next-composer-accent);
+  }
+
+  .comment-next-tray-tool-active {
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 34%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-tint) 70%, transparent);
+    color: var(--comment-next-composer-action-ink);
+  }
+
+  .comment-next-tray-tool:focus-visible {
+    outline: 2px solid var(--comment-next-composer-accent);
+    outline-offset: 2px;
+  }
+
+  .comment-next-tray-chip {
+    min-height: 2.25rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #e3e9f0);
+    border-radius: 0.5625rem;
+    background: var(--comment-next-composer-background);
+  }
+
+  .comment-next-notification-input:checked + .comment-next-tray-chip,
+  .comment-next-capsule-input:checked + .comment-next-tray-chip,
+  .comment-next-private-input:checked + .comment-next-tray-chip {
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 34%, transparent);
+    background: color-mix(in srgb, var(--comment-next-composer-tint) 68%, transparent);
+  }
+
+  .comment-next-more-tools-button {
+    position: relative;
+  }
+
+  .comment-next-more-tools-icon {
+    display: inline-flex;
+    transition: transform 160ms ease;
+  }
+
+  .comment-next-more-tools-icon-open {
+    transform: rotate(45deg);
+  }
+
+  .comment-next-more-tools-has-active::after {
+    content: '';
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--comment-next-composer-accent);
+  }
+
   .comment-next-footer {
     display: flex;
     flex-wrap: wrap;
@@ -634,6 +1169,27 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
     gap: 0.3125rem 0.625rem;
     box-sizing: border-box;
     min-width: 0;
+  }
+
+  .comment-next-footer-narrow {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+
+  .comment-next-footer-narrow .comment-next-footer-left,
+  .comment-next-footer-narrow .comment-next-footer-tools,
+  .comment-next-footer-narrow .comment-next-submit-area {
+    flex-wrap: nowrap;
+    gap: 0.125rem;
+  }
+
+  .comment-next-footer-narrow .comment-next-submit-button {
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .comment-next-footer-narrow .comment-next-submit-icon {
+    display: none;
   }
 
   .comment-next-footer-left,
@@ -693,6 +1249,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-tool-button,
   .comment-next-quick-button,
   .comment-next-notification-chip,
+  .comment-next-capsule-chip,
   .comment-next-private-chip,
   .comment-next-submit-button {
     display: inline-flex;
@@ -723,6 +1280,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-tool-button:active:not(:disabled),
   .comment-next-quick-button:active:not(:disabled),
   .comment-next-notification-input:not(:disabled) + .comment-next-notification-chip:active,
+  .comment-next-capsule-input:not(:disabled) + .comment-next-capsule-chip:active,
   .comment-next-private-input:not(:disabled) + .comment-next-private-chip:active,
   .comment-next-submit-button:active:not(:disabled) {
     transform: scale(0.975);
@@ -730,6 +1288,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
 
   .comment-next-tool-button:where(:hover:not(:disabled)),
   .comment-next-notification-input:where(:not(:disabled)) + .comment-next-notification-chip:where(:hover),
+  .comment-next-capsule-input:where(:not(:disabled)) + .comment-next-capsule-chip:where(:hover),
   .comment-next-private-input:where(:not(:disabled)) + .comment-next-private-chip:where(:hover) {
     background: var(--comment-next-control-hover-bg-color, #eef2f4);
     color: var(--comment-next-text-color, #172033);
@@ -771,31 +1330,37 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   }
 
   .comment-next-notification-input:not(:checked) + .comment-next-notification-chip,
+  .comment-next-capsule-input:not(:checked) + .comment-next-capsule-chip,
   .comment-next-private-input:not(:checked) + .comment-next-private-chip {
     opacity: 0.72;
   }
 
   .comment-next-notification-input:checked + .comment-next-notification-chip,
+  .comment-next-capsule-input:checked + .comment-next-capsule-chip,
   .comment-next-private-input:checked + .comment-next-private-chip {
     color: var(--comment-next-text-color, #172033);
   }
 
   .comment-next-notification-input:checked + .comment-next-notification-chip :global(.comment-next-icon),
+  .comment-next-capsule-input:checked + .comment-next-capsule-chip :global(.comment-next-icon),
   .comment-next-private-input:checked + .comment-next-private-chip :global(.comment-next-icon) {
     color: var(--comment-next-composer-accent);
   }
 
   .comment-next-notification-input,
+  .comment-next-capsule-input,
   .comment-next-private-input {
     --at-apply: sr-only;
   }
 
   .comment-next-notification-option,
+  .comment-next-capsule-option,
   .comment-next-private-option {
     display: inline-flex;
   }
 
   .comment-next-notification-chip,
+  .comment-next-capsule-chip,
   .comment-next-private-chip {
     white-space: nowrap;
   }
@@ -900,6 +1465,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-quick-button:focus-visible,
   .comment-next-tool-button:focus-visible,
   .comment-next-notification-input:focus-visible + .comment-next-notification-chip,
+  .comment-next-capsule-input:focus-visible + .comment-next-capsule-chip,
   .comment-next-private-input:focus-visible + .comment-next-private-chip {
     outline: 2px solid var(--comment-next-composer-accent);
     outline-offset: 2px;
@@ -909,6 +1475,7 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-quick-button:disabled,
   .comment-next-tool-button:disabled,
   .comment-next-notification-input:disabled + .comment-next-notification-chip,
+  .comment-next-capsule-input:disabled + .comment-next-capsule-chip,
   .comment-next-private-input:disabled + .comment-next-private-chip {
     cursor: not-allowed;
     opacity: 0.55;
@@ -917,6 +1484,52 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
   .comment-next-tool-button[aria-busy="true"] :global(.comment-next-icon),
   .comment-next-loading-icon {
     --at-apply: animate-spin;
+  }
+
+  .comment-next-footer:not(.comment-next-footer-narrow) input:enabled:not(:checked) + span {
+    opacity: 1;
+  }
+
+  .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-private-input:checked + .comment-next-private-chip,
+  .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-capsule-input:checked + .comment-next-capsule-chip {
+    color: var(--comment-next-composer-accent);
+    background: var(--comment-next-composer-tint);
+    border-color: color-mix(in srgb, var(--comment-next-composer-accent) 22%, transparent);
+  }
+
+  .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-quick-actions {
+    max-width: clamp(4.75rem, 100cqi - 37rem, 10rem);
+  }
+
+  @container comment-next-composer (min-width: 45rem) {
+    .comment-next-insert-tools-region + .comment-next-quick-actions::before {
+      content: '';
+      height: 1rem;
+      width: 1px;
+      margin-inline: 0.25rem;
+      background: var(--comment-next-composer-rule);
+    }
+
+    .comment-next-insert-tools {
+      gap: 0.1875rem;
+    }
+  }
+
+  @container comment-next-composer (width < 45rem) {
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-quick-button,
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-notification-chip {
+      min-width: var(--comment-next-composer-tool-width, 2rem);
+      padding-inline: 0;
+    }
+
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-quick-button span,
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-notification-label {
+      display: none;
+    }
+
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-submit-area {
+      gap: 0.1875rem;
+    }
   }
 
   @container comment-next-composer (max-width: 28rem) {
@@ -949,14 +1562,14 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
       padding-inline: 0.625rem;
     }
 
-    .comment-next-notification-chip,
-    .comment-next-private-chip {
+    .comment-next-notification-chip:not(.comment-next-tray-chip),
+    .comment-next-private-chip:not(.comment-next-tray-chip) {
       min-width: var(--comment-next-composer-tool-width);
       padding-inline: 0;
     }
 
-    .comment-next-notification-label,
-    .comment-next-private-label,
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-notification-label,
+    .comment-next-footer:not(.comment-next-footer-narrow) .comment-next-private-label,
     .comment-next-submit-icon {
       display: none;
     }
@@ -966,8 +1579,12 @@ async function updateAiPanelPosition(height = aiPanelHeight) {
     .comment-next-tool-button,
     .comment-next-quick-button,
     .comment-next-notification-chip,
+    .comment-next-capsule-chip,
     .comment-next-private-chip,
-    .comment-next-submit-button {
+    .comment-next-submit-button,
+    .comment-next-tray-tool,
+    .comment-next-active-state-chip,
+    .comment-next-more-tools-icon {
       transition: none;
     }
 

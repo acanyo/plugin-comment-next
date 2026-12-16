@@ -50,7 +50,11 @@ export default defineConfig({
           rename: { stripBase: true },
         },
         {
-          src: 'node_modules/cap-widget/cap.min.js',
+          src: [
+            'node_modules/cap-widget/cap.min.js',
+            'node_modules/@cap.js/wasm/browser/cap_wasm_bg.wasm',
+            'node_modules/@cap.js/wasm/browser/hashwx.wasm',
+          ],
           dest: fileURLToPath(
             new URL(
               '../../src/main/resources/static/vendor/cap',

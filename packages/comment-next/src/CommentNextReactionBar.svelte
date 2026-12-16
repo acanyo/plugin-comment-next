@@ -150,10 +150,10 @@ function applyOptimisticReaction(reaction: string) {
 {#if enabled}
   <section
     class="comment-next-reaction-bar"
-    aria-label="文章表情回应"
+    aria-label={prompt || '文章表情回应'}
     data-loading={loading}
   >
-    <div class="comment-next-reaction-prompt">{prompt}</div>
+    <div class="comment-next-reaction-prompt" title={prompt}>{prompt}</div>
     <div class="comment-next-reaction-items">
       {#each items as item (item.name)}
         <button
@@ -191,107 +191,136 @@ function applyOptimisticReaction(reaction: string) {
 
 <style>
   .comment-next-reaction-bar {
-    --at-apply: mx-auto flex w-full max-w-[34rem] flex-col items-center gap-2.5 px-2 pb-0 pt-1 text-center;
-    box-sizing: border-box;
-    max-width: min(34rem, 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: 100%;
     min-width: 0;
   }
 
   .comment-next-reaction-prompt {
-    --at-apply: text-[0.9375rem] text-[var(--comment-next-text-color,#172033)] font-[780] leading-6;
-    max-width: 100%;
-    overflow-wrap: anywhere;
+    flex: 0 1 auto;
+    min-width: 6rem;
+    max-width: 25%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--comment-next-text-color, #172033);
   }
 
   .comment-next-reaction-items {
-    --at-apply: flex w-full max-w-full items-end gap-3 overflow-x-auto px-2 pb-1;
-    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     min-width: 0;
-    scrollbar-width: none;
+    padding-block: 0.125rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
   }
 
-  .comment-next-reaction-items::-webkit-scrollbar {
-    display: none;
-  }
-
-  .comment-next-reaction-items > :first-child {
-    margin-inline-start: auto;
-  }
-
-  .comment-next-reaction-items > :last-child {
-    margin-inline-end: auto;
-  }
-
   .comment-next-reaction-items button {
-    --at-apply: relative inline-flex min-h-[3.25rem] min-w-[2.75rem] cursor-pointer flex-col items-center justify-end gap-0.5 border-0 rounded-lg bg-transparent px-1.5 pb-1 pt-2.5 font-inherit text-[var(--comment-next-muted-color,#6b7687)] transition-[color,transform,background-color] duration-160 ease-in-out;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3125rem;
+    min-height: 2.25rem;
+    min-width: 2.5rem;
     box-sizing: border-box;
-    flex: 0 0 auto;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--comment-next-border-subtle-color, #e3e9f0);
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--comment-next-muted-color, #6b7687);
+    font: inherit;
+    cursor: pointer;
+    transition: color 160ms, background-color 160ms, border-color 160ms;
   }
 
   .comment-next-reaction-items button:hover:not(:disabled),
   .comment-next-reaction-items .comment-next-reaction-item-selected {
-    --at-apply: bg-[var(--comment-next-reaction-hover-bg-color,rgb(239_246_255_/_0.68))] text-[var(--comment-next-primary-color,rgb(59,130,246))];
+    border-color: color-mix(in srgb, var(--comment-next-primary-color, #3b82f6) 36%, transparent);
+    background: var(--comment-next-pill-active-bg-color, rgb(239 246 255));
+    color: var(--comment-next-primary-color, #3b82f6);
   }
 
-  .comment-next-reaction-items button:hover:not(:disabled) .comment-next-reaction-emoji,
-  .comment-next-reaction-items .comment-next-reaction-item-selected .comment-next-reaction-emoji {
-    --at-apply: -translate-y-1 scale-110;
+  .comment-next-reaction-items button:focus-visible {
+    outline: 2px solid var(--comment-next-focus-border-color, #2563eb);
+    outline-offset: -2px;
   }
 
   .comment-next-reaction-items button:active:not(:disabled) {
-    --at-apply: translate-y-px;
+    transform: translateY(1px);
   }
 
   .comment-next-reaction-items button:disabled {
-    --at-apply: cursor-not-allowed opacity-60;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .comment-next-reaction-count {
-    --at-apply: absolute left-[calc(50%+0.45rem)] top-0.5 min-w-[1rem] rounded-full bg-[var(--comment-next-primary-color,rgb(59,130,246))] px-1 text-[0.6rem] text-white font-[760] leading-[1rem] shadow-sm transition-colors duration-160 ease-in-out;
+    order: 1;
     font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    font-weight: 560;
+    line-height: 1;
+    opacity: 0.88;
   }
 
   .comment-next-reaction-count-empty {
-    background: var(--comment-next-pill-bg-color, #eef2f6);
-    color: var(--comment-next-muted-color, #6b7687);
-    box-shadow: none;
+    opacity: 0.52;
   }
 
   .comment-next-reaction-emoji {
-    --at-apply: flex h-8 w-8 items-center justify-center text-[1.85rem] leading-none transition-[transform] duration-160 ease-in-out;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    line-height: 1;
+    font-size: 1.0625rem;
+    transition: transform 160ms ease;
   }
 
   .comment-next-reaction-emoji img {
-    --at-apply: h-8 w-8 rounded-md object-contain;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.25rem;
+    object-fit: contain;
   }
 
   .comment-next-reaction-label {
-    --at-apply: text-[0.68rem] font-[650] leading-4;
+    max-width: 6em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1.4;
   }
 
   .comment-next-reaction-loading {
     --at-apply: inline-flex h-10 items-center justify-center text-[var(--comment-next-muted-color,#6b7687)] animate-spin;
   }
 
-  @media (max-width: 640px) {
-    .comment-next-reaction-bar {
-      --at-apply: max-w-full px-0;
-    }
-
+  @container comment-next-thread (width > 576px) {
     .comment-next-reaction-items {
-      gap: 0.375rem;
+      flex-shrink: 0;
+      max-width: calc(100% - 7rem);
     }
 
-    .comment-next-reaction-items button {
-      min-width: 2.5rem;
-      padding-inline: 0.25rem;
+    .comment-next-reaction-items button:hover:not(:disabled) .comment-next-reaction-emoji {
+      transform: translateY(-1px) scale(1.12);
     }
   }
 
-  @container comment-next-thread (max-width: 36rem) {
-    .comment-next-reaction-bar {
-      --at-apply: max-w-full px-0;
+  @container comment-next-thread (max-width: 46rem) {
+    .comment-next-reaction-label {
+      display: none;
     }
 
     .comment-next-reaction-items {
@@ -299,8 +328,19 @@ function applyOptimisticReaction(reaction: string) {
     }
 
     .comment-next-reaction-items button {
-      min-width: 2.5rem;
-      padding-inline: 0.25rem;
+      gap: 0.25rem;
+      padding-inline: 0.5625rem;
+    }
+  }
+
+  @container comment-next-thread (max-width: 576px) {
+    .comment-next-reaction-prompt,
+    .comment-next-reaction-items::-webkit-scrollbar {
+      display: none;
+    }
+
+    .comment-next-reaction-items {
+      scrollbar-width: none;
     }
   }
 

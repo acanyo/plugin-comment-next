@@ -230,6 +230,17 @@
   --comment-next-featured-pill-bg-color: rgb(204 251 241);
   --comment-next-featured-border-color: rgb(153 246 228);
   --comment-next-featured-text-color: rgb(15 118 110);
+  --comment-next-stamp-color: #b8322c;
+  --comment-next-stamp-bg-color: rgb(184 50 44 / 0.06);
+  --comment-next-stamp-border-color: rgb(184 50 44 / 0.52);
+  --comment-next-stamp-ring-color: rgb(184 50 44 / 0.22);
+  --comment-next-spoiler-mask-bg-color: #2c3444;
+  --comment-next-spoiler-mask-hover-bg-color: #3a4559;
+  --comment-next-spoiler-revealed-bg-color: rgb(100 116 139 / 0.1);
+  --comment-next-spoiler-revealed-border-color: rgb(100 116 139 / 0.32);
+  --comment-next-capsule-color: #6d28d9;
+  --comment-next-capsule-bg-color: rgb(124 58 237 / 0.08);
+  --comment-next-capsule-border-color: rgb(124 58 237 / 0.28);
   --comment-next-error-color: #dc2626;
   --comment-next-error-bg-color: rgb(254 242 242 / 0.72);
   --comment-next-error-border-color: rgb(254 202 202 / 0.72);
@@ -527,6 +538,38 @@
     --comment-next-featured-text-color: light-dark(
       rgb(15 118 110),
       rgb(153 246 228)
+    );
+    --comment-next-stamp-color: light-dark(#b8322c, #f2847d);
+    --comment-next-stamp-bg-color: light-dark(
+      rgb(184 50 44 / 0.055),
+      rgb(242 132 125 / 0.12)
+    );
+    --comment-next-stamp-border-color: light-dark(
+      rgb(184 50 44 / 0.54),
+      rgb(242 132 125 / 0.56)
+    );
+    --comment-next-stamp-ring-color: light-dark(
+      rgb(184 50 44 / 0.22),
+      rgb(242 132 125 / 0.24)
+    );
+    --comment-next-spoiler-mask-bg-color: light-dark(#2c3444, #3f4656);
+    --comment-next-spoiler-mask-hover-bg-color: light-dark(#3b4559, #4f586b);
+    --comment-next-spoiler-revealed-bg-color: light-dark(
+      rgb(100 116 139 / 0.1),
+      rgb(148 163 184 / 0.16)
+    );
+    --comment-next-spoiler-revealed-border-color: light-dark(
+      rgb(100 116 139 / 0.32),
+      rgb(148 163 184 / 0.36)
+    );
+    --comment-next-capsule-color: light-dark(#6d28d9, #c4b5fd);
+    --comment-next-capsule-bg-color: light-dark(
+      rgb(124 58 237 / 0.08),
+      rgb(167 139 250 / 0.14)
+    );
+    --comment-next-capsule-border-color: light-dark(
+      rgb(124 58 237 / 0.28),
+      rgb(167 139 250 / 0.36)
     );
     --comment-next-error-color: light-dark(#dc2626, #fecaca);
     --comment-next-error-bg-color: light-dark(rgb(254 242 242 / 0.72), #3f242b);

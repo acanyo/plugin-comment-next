@@ -55,7 +55,9 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
+    "@cap.js/wasm": "0.0.8",
     "altcha": "^3.1.0",
-    "cap-widget": "^0.1.56"
+    "cap-widget": "^0.1.66",
+    "uqr": "^0.1.3"
   }
 }

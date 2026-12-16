@@ -6,6 +6,10 @@ final class CommentNextCommentAnnotations {
 
     static final String FEATURED_AT = "commentnext.xhhao.com/featured-at";
 
+    static final String STAMP = "commentnext.xhhao.com/stamp";
+
+    static final String CAPSULE_OPEN_AT = "commentnext.xhhao.com/capsule-open-at";
+
     private CommentNextCommentAnnotations() {
     }
 }

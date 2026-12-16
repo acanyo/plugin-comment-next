@@ -10,6 +10,8 @@ export interface CommentDraft {
   html: string;
   snippet?: CommentNextSnippetAnchor;
   privateComment: boolean;
+  timeCapsule?: boolean;
+  capsuleOpenAt?: string;
   allowNotification?: boolean;
 }
 
@@ -83,6 +85,11 @@ function normalizeDraft(
   draft?: Partial<CommentDraft> | null
 ): CommentDraft | undefined {
   if (typeof draft?.html !== 'string') return undefined;
+  const timeCapsule = draft.timeCapsule === true;
+  const capsuleOpenAt =
+    typeof draft.capsuleOpenAt === 'string' && draft.capsuleOpenAt.trim()
+      ? draft.capsuleOpenAt.trim()
+      : undefined;
   return {
     html: draft.html,
     ...(draft.media &&
@@ -104,7 +111,9 @@ function normalizeDraft(
         }
       : {}),
     snippet: readSnippet(draft.snippet),
-    privateComment: draft.privateComment === true,
+    privateComment: timeCapsule ? false : draft.privateComment === true,
+    ...(timeCapsule ? { timeCapsule: true } : {}),
+    ...(timeCapsule && capsuleOpenAt ? { capsuleOpenAt } : {}),
     allowNotification: draft.allowNotification !== false,
   };
 }

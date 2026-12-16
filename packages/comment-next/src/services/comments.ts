@@ -12,6 +12,10 @@ import type {
 import type { CommentNextSnippetAnchor } from '../types/snippet';
 import { sanitizeCommentSubmitHtml } from '../utils/html';
 import {
+  CAPSULE_OPEN_AT_ANNOTATION,
+  CAPSULE_OPEN_AT_HEADER,
+} from '../utils/time-capsule';
+import {
   contentSafetyMessage,
   type HaloProblemDetail,
   hasChineseText,
@@ -63,6 +67,7 @@ interface CreateCommentOptions {
   content: string;
   allowedLottieHosts?: readonly unknown[];
   hidden?: boolean;
+  capsuleOpenAt?: string;
   captchaCode?: string;
   owner?: {
     displayName: string;
@@ -153,6 +158,7 @@ interface HaloComment {
   };
   top?: boolean;
   featured?: boolean;
+  stamp?: string;
   priority?: number;
   owner?: {
     displayName?: string;
@@ -387,7 +393,7 @@ export async function createComment(
 ): Promise<CommentNextComment> {
   if (options.media) {
     const { media, ...rest } = options;
-    const fingerprint = JSON.stringify(createCommentRequest(options));
+    const fingerprint = createCommentSubmissionFingerprint(options);
     return submitWithImages(
       options.baseUrl ?? '',
       media,
@@ -396,10 +402,16 @@ export async function createComment(
       (id) =>
         adaptHaloComment({
           metadata: { name: id },
-          spec: { content: options.content, hidden: options.hidden },
+          spec: {
+            content: options.content,
+            hidden: Boolean(options.hidden || options.capsuleOpenAt),
+          },
         })
     );
   }
+  const capsuleHeaders: Record<string, string> = options.capsuleOpenAt
+    ? { [CAPSULE_OPEN_AT_HEADER]: options.capsuleOpenAt }
+    : {};
   const response = await fetch(
     resolveApiUrl(options.baseUrl, '/apis/api.halo.run/v1alpha1/comments'),
     {
@@ -408,6 +420,7 @@ export async function createComment(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...capsuleHeaders,
         ...options.uploadHeaders,
         ...getCaptchaCodeHeader(options.captchaCode ?? ''),
       },
@@ -493,6 +506,20 @@ export async function createReply(
   return adaptHaloComment((await response.json()) as HaloComment);
 }
 
+export function createCommentSubmissionFingerprint(
+  options: CreateCommentOptions
+): string {
+  const request = createCommentRequest(options);
+  if (!options.capsuleOpenAt) {
+    return JSON.stringify(request);
+  }
+
+  return JSON.stringify({
+    request,
+    capsuleOpenAt: options.capsuleOpenAt,
+  });
+}
+
 function createCommentRequest(
   options: CreateCommentOptions
 ): HaloCommentRequest {
@@ -504,7 +531,7 @@ function createCommentRequest(
     raw: snippetRaw(content, options.snippet),
     content,
     allowNotification: options.allowNotification ?? true,
-    hidden: Boolean(options.hidden),
+    hidden: Boolean(options.hidden || options.capsuleOpenAt),
     subjectRef: {
       group: options.group,
       kind: options.kind,
@@ -625,8 +652,12 @@ export function adaptHaloComment(comment: HaloComment): CommentNextComment {
       comment.spec?.creationTime ?? comment.metadata?.creationTimestamp,
     approved: comment.spec?.approved,
     private: comment.spec?.hidden,
+    capsuleOpenAt: textValue(
+      comment.metadata?.annotations?.[CAPSULE_OPEN_AT_ANNOTATION]
+    ),
     top: Boolean(comment.top ?? comment.spec?.top),
     featured: Boolean(comment.featured ?? isFeaturedComment(comment)),
+    stamp: resolveCommentStamp(comment),
     priority: normalizeNumber(comment.priority ?? comment.spec?.priority) ?? 0,
     quoteReplyId: comment.spec?.quoteReply,
     replyToName: textValue(comment.replyToName),
@@ -665,6 +696,13 @@ export function adaptHaloComment(comment: HaloComment): CommentNextComment {
 function isFeaturedComment(comment: HaloComment): boolean {
   return Boolean(
     comment.metadata?.annotations?.['commentnext.xhhao.com/featured'] === 'true'
+  );
+}
+
+function resolveCommentStamp(comment: HaloComment): string | undefined {
+  return (
+    textValue(comment.stamp) ??
+    textValue(comment.metadata?.annotations?.['commentnext.xhhao.com/stamp'])
   );
 }
 

@@ -8,7 +8,8 @@ public record CommentNextModerationState(
     String name,
     boolean top,
     boolean featured,
-    int priority
+    int priority,
+    String stamp
 ) {
 
     static CommentNextModerationState from(Comment comment) {
@@ -16,7 +17,8 @@ public record CommentNextModerationState(
             comment.getMetadata().getName(),
             isTop(comment.getSpec()),
             isFeatured(comment.getMetadata().getAnnotations()),
-            priority(comment.getSpec())
+            priority(comment.getSpec()),
+            stampOf(comment.getMetadata().getAnnotations())
         );
     }
 
@@ -25,8 +27,13 @@ public record CommentNextModerationState(
             reply.getMetadata().getName(),
             isTop(reply.getSpec()),
             isFeatured(reply.getMetadata().getAnnotations()),
-            priority(reply.getSpec())
+            priority(reply.getSpec()),
+            stampOf(reply.getMetadata().getAnnotations())
         );
+    }
+
+    static String stampOf(Map<String, String> annotations) {
+        return annotations == null ? "" : annotations.getOrDefault(CommentNextCommentAnnotations.STAMP, "");
     }
 
     private static boolean isTop(Comment.BaseCommentSpec spec) {

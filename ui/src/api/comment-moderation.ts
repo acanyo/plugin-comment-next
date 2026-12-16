@@ -11,6 +11,7 @@ export interface CommentModerationRequest {
   top?: boolean;
   featured?: boolean;
   priority?: number;
+  stamp?: string;
 }
 
 export interface CommentModerationState {
@@ -18,6 +19,7 @@ export interface CommentModerationState {
   top: boolean;
   featured: boolean;
   priority: number;
+  stamp?: string;
 }
 
 export async function updateCommentModeration(
@@ -26,7 +28,9 @@ export async function updateCommentModeration(
   request: CommentModerationRequest
 ): Promise<CommentModerationState> {
   const endpoint =
-    target === 'comment' ? COMMENT_MODERATION_ENDPOINT : REPLY_MODERATION_ENDPOINT;
+    target === 'comment'
+      ? COMMENT_MODERATION_ENDPOINT
+      : REPLY_MODERATION_ENDPOINT;
 
   const { data } = await axiosInstance.put<CommentModerationState>(
     `${endpoint}/${name}/moderation`,

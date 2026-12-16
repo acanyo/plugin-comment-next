@@ -46,6 +46,15 @@ const reasonOptions: Array<{
   },
 ];
 
+type ReportButtonState = {
+  enabled: boolean;
+  canReport: boolean;
+  label: string;
+  title: string;
+  disabled: boolean;
+  reported: boolean;
+};
+
 const {
   baseUrl = '',
   targetType,
@@ -54,6 +63,8 @@ const {
   config,
   demoData = false,
   compact = false,
+  hideTrigger = false,
+  onStateChange = () => {},
 }: {
   baseUrl?: string;
   targetType: CommentNextReportTargetType;
@@ -62,6 +73,8 @@ const {
   config?: CommentNextReportConfig;
   demoData?: boolean;
   compact?: boolean;
+  hideTrigger?: boolean;
+  onStateChange?: (state: ReportButtonState) => void;
 } = $props();
 
 let status = $state<'idle' | 'submitting' | 'reported' | 'error'>('idle');
@@ -131,6 +144,21 @@ $effect(() => {
     element.close();
   }
 });
+
+$effect(() => {
+  onStateChange({
+    enabled,
+    canReport,
+    label,
+    title,
+    disabled: !canReport || status === 'submitting' || status === 'reported',
+    reported: status === 'reported',
+  });
+});
+
+export function open() {
+  handleReport();
+}
 
 function handleReport() {
   if (!canReport || status === 'submitting' || status === 'reported') {
@@ -231,28 +259,30 @@ async function submitReportForm() {
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if enabled}
-  <span class="comment-next-report-button-wrap">
-    <button
-      class:comment-next-report-button-reported={status === "reported"}
-      class:comment-next-report-button-error={status === "error"}
-      class:comment-next-report-button-compact={compact}
-      class="comment-next-report-button"
-      type="button"
-      disabled={!canReport || status === "submitting" || status === "reported"}
-      aria-label={label}
-      {title}
-      onclick={handleReport}
-    >
-      <span
-        class:comment-next-report-button-loading={status === "submitting"}
-        class="comment-next-report-button-icon"
-        aria-hidden="true"
+  {#if !hideTrigger}
+    <span class="comment-next-report-button-wrap">
+      <button
+        class:comment-next-report-button-reported={status === "reported"}
+        class:comment-next-report-button-error={status === "error"}
+        class:comment-next-report-button-compact={compact}
+        class="comment-next-report-button"
+        type="button"
+        disabled={!canReport || status === "submitting" || status === "reported"}
+        aria-label={label}
+        {title}
+        onclick={handleReport}
       >
-        <CommentNextIcon name={status === "submitting" ? "loader" : "circleAlert"} size={13} />
-      </span>
-      <span>{label}</span>
-    </button>
-  </span>
+        <span
+          class:comment-next-report-button-loading={status === "submitting"}
+          class="comment-next-report-button-icon"
+          aria-hidden="true"
+        >
+          <CommentNextIcon name={status === "submitting" ? "loader" : "circleAlert"} size={13} />
+        </span>
+        <span>{label}</span>
+      </button>
+    </span>
+  {/if}
 
   {#if dialogOpen}
     <dialog

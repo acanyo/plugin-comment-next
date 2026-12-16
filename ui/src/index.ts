@@ -15,20 +15,20 @@ import {
 } from '@halo-dev/components';
 import { definePlugin, type OperationItem } from '@halo-dev/ui-shared';
 import { defineAsyncComponent, markRaw } from 'vue';
+import { updateCommentModeration } from './api/comment-moderation';
 import {
-  type CommentModerationState,
-  updateCommentModeration,
-} from './api/comment-moderation';
+  applyCommentModerationStateToResource,
+  FEATURED_ANNOTATION,
+  readResourceStamp,
+} from './api/comment-stamps';
 import {
   CommentFeaturedBlockExtension,
   CommentRankingBlockExtension,
   CommentRankingSidebarBlockExtension,
 } from './editor';
 import { openAiReplyGenerateModal } from './services/ai-reply-modal';
+import { openCommentStampModal } from './services/comment-stamp-modal';
 import 'uno.css';
-
-const FEATURED_ANNOTATION = 'commentnext.xhhao.com/featured';
-const FEATURED_AT_ANNOTATION = 'commentnext.xhhao.com/featured-at';
 
 const ConsoleCommentEditor = defineAsyncComponent({
   loader: () => import('./components/ConsoleCommentEditor.vue'),
@@ -295,6 +295,7 @@ function createCommentModerationOperations(
 ): OperationItem<ListedComment>[] {
   const top = isCommentTop(item);
   const featured = isCommentFeatured(item);
+  const stamp = readResourceStamp(item.comment);
 
   return [
     {
@@ -330,6 +331,17 @@ function createCommentModerationOperations(
       permissions: ['plugin:comment-next:comments:moderate'],
       action: () => toggleCommentFeatured(item),
     },
+    {
+      priority: 20,
+      component: markRaw(VDropdownItem),
+      label: stamp ? `翻牌印章 · ${stamp}` : '翻牌印章',
+      props: {
+        selected: Boolean(stamp),
+      },
+      permissions: ['plugin:comment-next:comments:moderate'],
+      hidden: !item.comment?.metadata?.name,
+      action: () => openStampModalForComment(item),
+    },
   ];
 }
 
@@ -338,6 +350,7 @@ function createReplyModerationOperations(
 ): OperationItem<ListedReply>[] {
   const top = isReplyTop(item);
   const featured = isReplyFeatured(item);
+  const stamp = readResourceStamp(item.reply);
 
   return [
     {
@@ -373,7 +386,52 @@ function createReplyModerationOperations(
       permissions: ['plugin:comment-next:comments:moderate'],
       action: () => toggleReplyFeatured(item),
     },
+    {
+      priority: 20,
+      component: markRaw(VDropdownItem),
+      label: stamp ? `翻牌印章 · ${stamp}` : '翻牌印章',
+      props: {
+        selected: Boolean(stamp),
+      },
+      permissions: ['plugin:comment-next:comments:moderate'],
+      hidden: !item.reply?.metadata?.name,
+      action: () => openStampModalForReply(item),
+    },
   ];
+}
+
+function openStampModalForComment(item: ListedComment) {
+  const comment = item.comment;
+  const name = comment?.metadata?.name;
+  if (!name) {
+    Toast.error('评论缺少 ID，无法翻牌盖章');
+    return;
+  }
+
+  openCommentStampModal({
+    targetType: 'comment',
+    targetName: name,
+    currentStamp: readResourceStamp(comment),
+    targetLabel: '为当前主评论选择、更换或撤回博主翻牌印章',
+    onUpdated: (state) => applyCommentModerationStateToResource(comment, state),
+  });
+}
+
+function openStampModalForReply(item: ListedReply) {
+  const reply = item.reply;
+  const name = reply?.metadata?.name;
+  if (!name) {
+    Toast.error('回复缺少 ID，无法翻牌盖章');
+    return;
+  }
+
+  openCommentStampModal({
+    targetType: 'reply',
+    targetName: name,
+    currentStamp: readResourceStamp(reply),
+    targetLabel: '为当前回复选择、更换或撤回博主翻牌印章',
+    onUpdated: (state) => applyCommentModerationStateToResource(reply, state),
+  });
 }
 
 function openAiReplyModal(
@@ -412,7 +470,7 @@ async function toggleCommentTop(item: ListedComment) {
       top: nextTop,
       priority: nextTop ? normalizePriority(comment.spec?.priority) : 0,
     });
-    applyCommentModerationState(comment, state);
+    applyCommentModerationStateToResource(comment, state);
     Toast.success(nextTop ? '评论已置顶' : '评论已取消置顶');
   } catch (error) {
     console.error(error);
@@ -433,7 +491,7 @@ async function toggleCommentFeatured(item: ListedComment) {
     const state = await updateCommentModeration('comment', name, {
       featured: nextFeatured,
     });
-    applyCommentModerationState(comment, state);
+    applyCommentModerationStateToResource(comment, state);
     Toast.success(nextFeatured ? '评论已精选' : '评论已取消精选');
   } catch (error) {
     console.error(error);
@@ -455,7 +513,7 @@ async function toggleReplyTop(item: ListedReply) {
       top: nextTop,
       priority: nextTop ? normalizePriority(reply.spec?.priority) : 0,
     });
-    applyCommentModerationState(reply, state);
+    applyCommentModerationStateToResource(reply, state);
     Toast.success(nextTop ? '回复已置顶' : '回复已取消置顶');
   } catch (error) {
     console.error(error);
@@ -476,7 +534,7 @@ async function toggleReplyFeatured(item: ListedReply) {
     const state = await updateCommentModeration('reply', name, {
       featured: nextFeatured,
     });
-    applyCommentModerationState(reply, state);
+    applyCommentModerationStateToResource(reply, state);
     Toast.success(nextFeatured ? '回复已精选' : '回复已取消精选');
   } catch (error) {
     console.error(error);
@@ -504,30 +562,6 @@ function isFeatured(resource?: {
   metadata?: { annotations?: Record<string, string> };
 }): boolean {
   return resource?.metadata?.annotations?.[FEATURED_ANNOTATION] === 'true';
-}
-
-function applyCommentModerationState(
-  resource: {
-    metadata?: { annotations?: Record<string, string> };
-    spec?: { top?: boolean; priority?: number };
-  },
-  state: CommentModerationState
-) {
-  resource.spec ??= {};
-  resource.spec.top = state.top;
-  resource.spec.priority = state.priority;
-
-  resource.metadata ??= {};
-  resource.metadata.annotations ??= {};
-  if (state.featured) {
-    resource.metadata.annotations[FEATURED_ANNOTATION] = 'true';
-    resource.metadata.annotations[FEATURED_AT_ANNOTATION] =
-      new Date().toISOString();
-    return;
-  }
-
-  delete resource.metadata.annotations[FEATURED_ANNOTATION];
-  delete resource.metadata.annotations[FEATURED_AT_ANNOTATION];
 }
 
 function normalizePriority(value: unknown): number {

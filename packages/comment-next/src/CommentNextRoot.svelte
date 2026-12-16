@@ -1,8 +1,10 @@
 <script lang="ts">
-import { onMount } from 'svelte';
+import { onMount, untrack } from 'svelte';
+import CommentNextAchievements from './CommentNextAchievements.svelte';
 import CommentNextBaseComposer from './CommentNextBaseComposer.svelte';
 import CommentNextBox from './CommentNextBox.svelte';
 import CommentNextCommentList from './CommentNextCommentList.svelte';
+import CommentNextOnThisDay from './CommentNextOnThisDay.svelte';
 import CommentNextReactionBar from './CommentNextReactionBar.svelte';
 import CommentNextSnippetTrigger from './CommentNextSnippetTrigger.svelte';
 import {
@@ -15,13 +17,18 @@ import {
   fetchGlobalInfo,
   fetchPluginConfig,
 } from './services/config';
+import type { CurrentUser } from './services/current-user';
 import { fetchEmotePacks } from './services/emotes';
 import {
   ensureInteractionPlusRuntime,
   shouldLoadInteractionPlusRuntime,
 } from './services/interaction-plus';
 import {
+  NARROW_THREAD_BREAKPOINT_PX,
   provideCommentManager,
+  provideCommentModerator,
+  provideThreadNarrow,
+  provideThreadWidth,
   provideWidgetSettings,
 } from './services/widget-context';
 import {
@@ -118,8 +125,11 @@ let pluginConfig = $state<CommentNextPluginConfig | undefined>();
 provideWidgetSettings(() => pluginConfig);
 let canManage = $state(false);
 provideCommentManager(() => canManage);
+let canModerate = $state(false);
+provideCommentModerator(() => canModerate);
 $effect(() => {
   canManage = false;
+  canModerate = false;
   if (demoData || editorOnly || !showComments) return;
   const controller = new AbortController();
   fetch(
@@ -134,15 +144,20 @@ $effect(() => {
     .then(async (response) => {
       if (!response.ok) return;
       const { uiPermissions } = await response.json();
-      if (!controller.signal.aborted && Array.isArray(uiPermissions))
+      if (!controller.signal.aborted && Array.isArray(uiPermissions)) {
         canManage =
           uiPermissions.includes('*') ||
           uiPermissions.includes('system:comments:manage');
+        canModerate =
+          uiPermissions.includes('*') ||
+          uiPermissions.includes('plugin:comment-next:comments:moderate');
+      }
     })
     .catch(() => {});
   return () => controller.abort();
 });
 let globalInfo = $state<CommentNextGlobalInfo | undefined>();
+let currentUser = $state<CurrentUser | undefined>();
 let rawEmotePacks = $state<CommentNextRawEmotePacks>({});
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let editorComposerRef = $state<CommentNextComposerRef | undefined>();
@@ -152,6 +167,14 @@ let globalInfoLoaded = $state(false);
 let globalInfoFailed = $state(false);
 // biome-ignore lint/style/useConst: Svelte assigns the element through bind:this.
 let rootElement = $state<HTMLDivElement>();
+let threadWidth = $state(0);
+const threadNarrow = $derived(
+  threadWidth > 0 && threadWidth <= NARROW_THREAD_BREAKPOINT_PX
+);
+provideThreadNarrow(() => threadNarrow);
+provideThreadWidth(() => threadWidth);
+let onThisDayVisible = $state(false);
+let achievementsVisible = $state(false);
 let commentsActivated = $state(false);
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let boxRef = $state<
@@ -202,6 +225,76 @@ const resolvedShowCommenterDevice = $derived(
 const resolvedEnableImageLightbox = $derived(
   basicConfig?.enableImageLightbox ?? true
 );
+const resolvedLoggedIn = $derived(Boolean(currentUser) || loggedIn);
+const readerAccountKey = $derived(currentUser?.name ?? '');
+const showOnThisDay = $derived(
+  !editorOnly &&
+    !demoData &&
+    showComments &&
+    configReady &&
+    !configFailed &&
+    resolvedLoggedIn &&
+    basicConfig?.enableOnThisDay !== false
+);
+const showReaderAchievements = $derived(
+  !editorOnly &&
+    !demoData &&
+    showComments &&
+    configReady &&
+    !configFailed &&
+    resolvedLoggedIn &&
+    basicConfig?.enableReaderAchievements !== false
+);
+const hasVisibleReaderDock = $derived(
+  (showOnThisDay && onThisDayVisible) ||
+    (showReaderAchievements && achievementsVisible)
+);
+
+$effect(() => {
+  if (!showOnThisDay) {
+    onThisDayVisible = false;
+  }
+});
+
+$effect(() => {
+  if (!showReaderAchievements) {
+    achievementsVisible = false;
+  }
+});
+
+$effect(() => {
+  const element = rootElement;
+  return untrack(() => {
+    if (!element || typeof ResizeObserver !== 'function') {
+      threadWidth = 0;
+      return;
+    }
+
+    const updateWidth = (width: number) => {
+      const normalized = Number.isFinite(width) && width > 0 ? width : 0;
+      if (normalized !== threadWidth) {
+        threadWidth = normalized;
+      }
+    };
+
+    const initialWidth = element.getBoundingClientRect().width;
+    if (initialWidth > 0) {
+      updateWidth(initialWidth);
+    }
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const width =
+        entry.contentRect?.width || element.getBoundingClientRect().width;
+      updateWidth(width);
+    });
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  });
+});
 const resolvedPlaceholder = $derived(
   editorConfig?.placeholder?.trim() || placeholder
 );
@@ -489,6 +582,7 @@ export function cancelReply(): boolean {
   <div
     bind:this={rootElement}
     class="comment-next-root grid w-full gap-4"
+    class:comment-next-root-desktop={threadWidth > NARROW_THREAD_BREAKPOINT_PX}
     class:comment-next-custom-accent={appearance.customAccent}
     data-comment-density={appearance.density}
     data-comment-list-style={appearance.listStyle}
@@ -504,6 +598,40 @@ export function cancelReply(): boolean {
         {loggedIn}
         config={reactionConfig}
       />
+    {/if}
+
+    {#if showOnThisDay || showReaderAchievements}
+      <div
+        class="comment-next-reader-dock comment-next-reader-dock-compact"
+        class:comment-next-reader-dock-empty={!hasVisibleReaderDock}
+      >
+        {#if showOnThisDay}
+          <CommentNextOnThisDay
+            {baseUrl}
+            loggedIn={resolvedLoggedIn}
+            enabled={basicConfig?.enableOnThisDay !== false}
+            accountKey={readerAccountKey}
+            compact
+            onVisibleChange={(next) => {
+              onThisDayVisible = next;
+            }}
+            onWriteToday={() => boxRef?.focus()}
+          />
+        {/if}
+
+        {#if showReaderAchievements}
+          <CommentNextAchievements
+            {baseUrl}
+            loggedIn={resolvedLoggedIn}
+            enabled={basicConfig?.enableReaderAchievements !== false}
+            accountKey={readerAccountKey}
+            compact
+            onVisibleChange={(next) => {
+              achievementsVisible = next;
+            }}
+          />
+        {/if}
+      </div>
     {/if}
 
     <CommentNextBox
@@ -527,6 +655,9 @@ export function cancelReply(): boolean {
       {showSubmitArea}
       bind:replyTarget
       onCreated={handleCreated}
+      onCurrentUserChange={(user) => {
+        currentUser = user;
+      }}
       {commandMenuOpen}
       {inlineSuggestion}
       {selectionTools}
@@ -590,6 +721,22 @@ export function cancelReply(): boolean {
     box-sizing: border-box;
     min-width: 0;
     max-width: 100%;
+  }
+
+  .comment-next-reader-dock {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+  }
+
+  .comment-next-reader-dock-empty {
+    display: none;
+  }
+
+  .comment-next-root.comment-next-root-desktop {
+    gap: 0.75rem;
   }
 
   .comment-next-root[data-comment-density='compact'] {

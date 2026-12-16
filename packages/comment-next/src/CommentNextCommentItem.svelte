@@ -1,16 +1,17 @@
 <script lang="ts">
-import { onDestroy, untrack } from 'svelte';
+import { untrack } from 'svelte';
 import CommentNextAvatar from './CommentNextAvatar.svelte';
 import CommentNextBadge from './CommentNextBadge.svelte';
 import CommentNextCommentMeta from './CommentNextCommentMeta.svelte';
 import CommentNextContent from './CommentNextContent.svelte';
+import CommentNextEntryActions from './CommentNextEntryActions.svelte';
 import CommentNextHipAuthor from './CommentNextHipAuthor.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
 import CommentNextManage from './CommentNextManage.svelte';
 import CommentNextReactionButton from './CommentNextReactionButton.svelte';
 import CommentNextReplyComposer from './CommentNextReplyComposer.svelte';
 import CommentNextReplyItem from './CommentNextReplyItem.svelte';
-import CommentNextReportButton from './CommentNextReportButton.svelte';
+import CommentNextStamp from './CommentNextStamp.svelte';
 import CommentNextTooltip from './CommentNextTooltip.svelte';
 import { fetchReplyPage, upvoteCommentTarget } from './services/comments';
 import type {
@@ -23,10 +24,7 @@ import type {
   CommentNextUploadConfig,
 } from './services/config';
 import { hasAuthorIdentity } from './services/interaction-plus';
-import {
-  useCommentManager,
-  useWidgetSettings,
-} from './services/widget-context';
+import { useThreadNarrow, useWidgetSettings } from './services/widget-context';
 import type {
   CommentNextBadgeConfig,
   CommentNextBadge as CommentNextBadgeModel,
@@ -35,7 +33,12 @@ import type {
   CommentNextPageInfo,
 } from './types/comment';
 import type { CommentNextEmotePack } from './types/emote';
-import { commentAnchor, nativeCommentLink } from './utils/comment-anchor';
+import { commentAnchor } from './utils/comment-anchor';
+import {
+  CAPSULE_VISIBILITY_NOTICE,
+  formatCapsuleOpenAtLabel,
+  isActiveTimeCapsule,
+} from './utils/time-capsule';
 import {
   COMMENT_NEXT_UPVOTED_COMMENTS_KEY,
   hasRememberedUpvote,
@@ -45,8 +48,9 @@ import {
 } from './utils/upvote';
 
 const settings = useWidgetSettings();
-const canManage = useCommentManager();
-// biome-ignore lint/style/useConst: Updated in the template via toggle and bind:open.
+const threadNarrow = useThreadNarrow();
+const narrowActions = $derived(threadNarrow());
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:open.
 let manageOpen = $state(false);
 const {
   baseUrl = '',
@@ -72,6 +76,7 @@ const {
   emoteConfig,
   avatarConfig,
   emotePacks = [],
+  recentStampedId = '',
 }: {
   baseUrl?: string;
   comment: CommentNextComment;
@@ -96,6 +101,7 @@ const {
   emoteConfig?: CommentNextEmoteConfig;
   avatarConfig?: CommentNextAvatarConfig;
   emotePacks?: CommentNextEmotePack[];
+  recentStampedId?: string;
 } = $props();
 
 let upvoted = $state(false);
@@ -117,8 +123,6 @@ let repliesError = $state('');
 // biome-ignore lint/style/useConst: Updated in the template.
 let allDetailReplies = $state(false);
 let repliesCollapsed = $state(false);
-let linkCopied = $state(false);
-let linkCopyTimer: number | undefined;
 
 const COLLAPSED_REPLY_LIMIT = 2;
 
@@ -160,6 +164,10 @@ const commentReactionEnabled = $derived(
   Boolean(reactionConfig?.enabled && reactionConfig.commentEnabled !== false)
 );
 const useHipAuthor = $derived(hasAuthorIdentity(comment.author));
+const activeTimeCapsule = $derived(isActiveTimeCapsule(comment));
+const capsuleOpenAtLabel = $derived(
+  activeTimeCapsule ? formatCapsuleOpenAtLabel(comment.capsuleOpenAt) : ''
+);
 
 $effect(() => {
   if (previousCommentId !== comment.id) {
@@ -181,50 +189,9 @@ $effect(() => {
     replyAuthors = buildReplyAuthorMap(replies);
     repliesError = '';
     repliesCollapsed = false;
-    linkCopied = false;
+    manageOpen = false;
   }
 });
-
-onDestroy(() => {
-  if (linkCopyTimer !== undefined) {
-    window.clearTimeout(linkCopyTimer);
-  }
-});
-
-async function handleAnchorClick(event: MouseEvent) {
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    event.button !== 0 ||
-    typeof window === 'undefined' ||
-    !navigator.clipboard?.writeText
-  ) {
-    return;
-  }
-
-  const href = comment.permalink || nativeCommentLink(comment.id);
-  const url = new URL(href, location.href);
-  if (!['https:', 'http:'].includes(url.protocol)) return;
-  event.preventDefault();
-  try {
-    if (url.origin === location.origin && url.pathname === location.pathname)
-      history.replaceState(history.state, '', url);
-    await navigator.clipboard.writeText(url.href);
-    linkCopied = true;
-    if (linkCopyTimer !== undefined) {
-      window.clearTimeout(linkCopyTimer);
-    }
-    linkCopyTimer = window.setTimeout(() => {
-      linkCopied = false;
-      linkCopyTimer = undefined;
-    }, 1800);
-  } catch {
-    if (url.origin === location.origin && url.pathname === location.pathname)
-      window.location.hash = url.hash;
-  }
-}
 
 async function handleLocalUpvote() {
   if (upvoted) {
@@ -549,7 +516,14 @@ async function loadReplies({
         </span>
       {/if}
 
-      {#if comment.private && settings()?.basic?.showPrivateCommentBadge !== false}
+      {#if activeTimeCapsule}
+        <CommentNextTooltip text={CAPSULE_VISIBILITY_NOTICE} align="start">
+          <span class="comment-next-comment-state comment-next-comment-state-capsule">
+            <CommentNextIcon name="clock" size={12} />
+            时光胶囊 · {capsuleOpenAtLabel} 开启
+          </span>
+        </CommentNextTooltip>
+      {:else if comment.private && settings()?.basic?.showPrivateCommentBadge !== false}
         <CommentNextTooltip text="只有评论者和管理员可见" align="start">
           <span class="comment-next-comment-state">
             <CommentNextIcon name="lock" size={12} />
@@ -565,14 +539,32 @@ async function loadReplies({
 
     <CommentNextCommentMeta entry={comment} {showCommenterDevice} />
 
-    <CommentNextContent
-      content={comment.content}
-      {aiMentionName}
-      {enableImageLightbox}
-      allowedLottieHosts={emoteConfig?.allowedHosts}
-    />
+    <div
+      class="comment-next-comment-body"
+      class:comment-next-comment-body-stamped={Boolean(comment.stamp)}
+    >
+      <CommentNextContent
+        content={comment.content}
+        {aiMentionName}
+        {enableImageLightbox}
+        allowedLottieHosts={emoteConfig?.allowedHosts}
+      />
+      {#if comment.stamp}
+        <div class="comment-next-comment-stamp-slot">
+          <CommentNextStamp
+            stamp={comment.stamp}
+            customStamps={reactionConfig?.customStamps}
+            {baseUrl}
+            animate={recentStampedId === comment.id}
+          />
+        </div>
+      {/if}
+    </div>
 
-    <footer class="comment-next-comment-actions">
+    <footer
+      class="comment-next-comment-actions"
+      class:comment-next-comment-actions-narrow={narrowActions}
+    >
       {#if commentReactionEnabled}
         <CommentNextReactionButton
           {baseUrl}
@@ -604,37 +596,18 @@ async function loadReplies({
           <span>{replyCount}</span>
         {/if}
       </button>
-      <CommentNextReportButton
-        {baseUrl}
-        targetType="COMMENT"
-        name={comment.id}
-        {loggedIn}
-        config={reportConfig}
-        {demoData}
-      />
-      <a
-        class="comment-next-comment-anchor"
-        class:comment-next-comment-anchor-copied={linkCopied}
-        href={comment.permalink || nativeCommentLink(comment.id)}
-        aria-label={linkCopied ? '已复制评论链接' : '复制并定位到此评论'}
-        title={linkCopied ? '已复制链接' : '复制评论链接'}
-        onclick={handleAnchorClick}
-      >
-        <CommentNextIcon name={linkCopied ? 'check' : 'link'} size={14} />
-        <span>{linkCopied ? '已复制' : '链接'}</span>
-      </a>
-      {#if canManage()}
-        <button
-          class="comment-next-comment-manage-trigger"
-          type="button"
-          aria-label="管理评论"
-          aria-expanded={manageOpen}
-          onclick={() => (manageOpen = !manageOpen)}
-        >
-          <CommentNextIcon name="sliders" size={14} />
-          <span>管理</span>
-        </button>
-      {/if}
+
+      {#key comment.id}
+        <CommentNextEntryActions
+          {baseUrl}
+          entry={comment}
+          targetType="COMMENT"
+          {loggedIn}
+          {demoData}
+          {reportConfig}
+          bind:manageOpen
+        />
+      {/key}
     </footer>
 
     <CommentNextManage {baseUrl} entry={comment} resource="comments" bind:open={manageOpen} />
@@ -666,6 +639,7 @@ async function loadReplies({
         {#each visibleReplies as reply (reply.id)}
           <CommentNextReplyItem
                 parentName={comment.id}
+            parentComment={comment}
             {baseUrl}
             {reply}
             {badgeConfig}
@@ -678,6 +652,7 @@ async function loadReplies({
             reportConfig={reportConfig}
             {emoteConfig}
             {avatarConfig}
+            {recentStampedId}
             replyToName={resolveReplyToName(reply)}
             replying={replyComposerOpen && quoteReply?.id === reply.id}
             onReply={openQuoteReply}
@@ -866,48 +841,81 @@ async function loadReplies({
     color: #b45309;
   }
 
+  .comment-next-comment-state-capsule {
+    border-color: var(--comment-next-capsule-border-color, rgb(124 58 237 / 0.28));
+    background: var(--comment-next-capsule-bg-color, rgb(124 58 237 / 0.08));
+    color: var(--comment-next-capsule-color, #6d28d9);
+  }
+
+  .comment-next-comment-body {
+    min-width: 0;
+  }
+
+  .comment-next-comment-body-stamped {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.375rem 0.75rem;
+  }
+
+  .comment-next-comment-stamp-slot {
+    justify-self: end;
+    align-self: end;
+    padding-block: 0.125rem;
+    padding-inline-end: 0.125rem;
+    max-width: 100%;
+  }
+
+  @container comment-next-thread (max-width: 30rem) {
+    .comment-next-comment-body-stamped {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.375rem;
+    }
+
+    .comment-next-comment-stamp-slot {
+      justify-self: start;
+      padding-inline-end: 0;
+    }
+  }
+
   .comment-next-comment-actions {
     --at-apply: flex flex-wrap items-center gap-x-1 gap-y-0.5;
     margin-block-start: 0.375rem;
     margin-inline-start: -0.35rem;
   }
 
+  .comment-next-comment-actions-narrow {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    min-width: 0;
+    margin-block-start: 0.25rem;
+    margin-inline-end: 0;
+  }
+
+  .comment-next-comment-actions-narrow > button {
+    min-height: 2.25rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .comment-next-comment-actions-narrow :global(.comment-next-target-reaction) {
+    min-width: 0;
+  }
+
+  .comment-next-comment-actions-narrow :global(.comment-next-target-reaction-button) {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+  }
+
   .comment-next-comment-actions > button,
-  .comment-next-comment-anchor,
-  .comment-next-comment-actions :global(.comment-next-target-reaction-button),
-  .comment-next-comment-actions :global(.comment-next-report-button) {
+  .comment-next-comment-actions :global(.comment-next-target-reaction-button) {
     --at-apply: inline-flex min-h-7 min-w-0 box-border cursor-pointer items-center justify-start gap-1 rounded-md border-0 bg-transparent px-[0.35rem] py-0 text-xs text-[var(--comment-next-muted-color,#6b7687)] font-[620] font-inherit transition-[background-color,color,opacity] duration-140 ease-in-out;
     text-decoration: none;
     font-variant-numeric: tabular-nums;
   }
 
-  .comment-next-comment-anchor-copied,
-  .comment-next-comment-anchor-copied:hover {
-    color: var(--comment-next-primary-color, #2563eb);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .comment-next-comment-anchor,
-    .comment-next-comment-manage-trigger,
-    .comment-next-comment-actions :global(.comment-next-report-button) {
-      opacity: 0.45;
-    }
-
-    .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-anchor,
-    .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-manage-trigger,
-    .comment-next-comment-item:hover > .comment-next-comment-main > .comment-next-comment-actions :global(.comment-next-report-button),
-    .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-anchor,
-    .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions > .comment-next-comment-manage-trigger,
-    .comment-next-comment-item:focus-within > .comment-next-comment-main > .comment-next-comment-actions :global(.comment-next-report-button),
-    .comment-next-comment-manage-trigger[aria-expanded='true'],
-    .comment-next-comment-anchor-copied {
-      opacity: 1;
-    }
-  }
-
   .comment-next-comment-actions > button:enabled:hover,
   .comment-next-comment-actions > button[aria-expanded='true'],
-  .comment-next-comment-anchor:hover,
   .comment-next-replies-message button:hover {
     color: var(--comment-next-primary-color, #2563eb);
     background: var(--comment-next-control-hover-bg-color, #eef2f4);
@@ -915,7 +923,6 @@ async function loadReplies({
 
   .comment-next-comment-actions > :is(button, a):focus-visible,
   .comment-next-comment-actions :global(.comment-next-target-reaction-button:focus-visible),
-  .comment-next-comment-actions :global(.comment-next-report-button:focus-visible),
   .comment-next-replies-message button:focus-visible {
     outline: 2px solid var(--comment-next-primary-color, #2563eb);
     outline-offset: 1px;
@@ -979,14 +986,12 @@ async function loadReplies({
     .comment-next-comment-item {
       --comment-next-item-avatar-size: clamp(1.5rem, var(--comment-next-theme-avatar-size, 2.0625rem), 3rem);
       gap: 0.5625rem;
-      padding-block: var(--comment-next-style-item-space, 0.875rem);
+      padding-block: var(--comment-next-style-item-space, 0.75rem);
     }
 
     .comment-next-comment-actions > button,
-    .comment-next-comment-anchor,
-    .comment-next-comment-actions :global(.comment-next-target-reaction-button),
-    .comment-next-comment-actions :global(.comment-next-report-button) {
-      min-height: 2rem;
+    .comment-next-comment-actions :global(.comment-next-target-reaction-button) {
+      min-height: 2.25rem;
     }
 
     .comment-next-reply-composer-slot-nested {
@@ -994,7 +999,7 @@ async function loadReplies({
     }
 
     .comment-next-replies {
-      --comment-next-reply-indent: 0.5rem;
+      --comment-next-reply-indent: 0.625rem;
       --comment-next-reply-avatar-size: 1.5rem;
     }
   }

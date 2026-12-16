@@ -10,6 +10,7 @@ import {
 import { ensureLottieRuntimeLoaded } from './utils/lottie-content-adapter';
 import { upgradeLottieImages } from './utils/lottie-html';
 import { notifyCommentNextModalOpen } from './utils/overlays';
+import { spoilerContent } from './utils/spoiler';
 
 const {
   content = '',
@@ -66,6 +67,7 @@ function openLightbox(image: CommentNextLightboxImage) {
 
 <div
   bind:this={contentElement}
+  use:spoilerContent={{ content: safeContent }}
   use:imageLightboxContent={{
     enabled: enableImageLightbox && allowImages,
     content: safeContent,
@@ -124,9 +126,79 @@ function openLightbox(image: CommentNextLightboxImage) {
     --at-apply: mx-0 py-1 pl-3.5 pr-0 border-l-3 border-l-solid [border-left-color:var(--comment-next-border-subtle-color,#dfe5ec)] text-[var(--comment-next-muted-color,#6b7687)];
   }
 
-  .comment-next-comment-content :global(code) {
+  .comment-next-comment-content :global(code:not(.comment-next-spoiler)) {
     --at-apply: rounded px-[0.28rem] py-[0.08rem] bg-[var(--comment-next-inline-code-bg-color,#eef2f4)] text-[0.88em] text-[var(--comment-next-text-color,#172033)] font-mono;
     white-space: break-spaces;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler) {
+    position: relative;
+    display: inline;
+    padding: 0.08rem 0.34rem;
+    border-radius: 0.3125rem;
+    background: var(--comment-next-spoiler-mask-bg-color, #2c3444);
+    color: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    white-space: inherit;
+    cursor: pointer;
+    user-select: none;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler:has(img)) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    overflow: hidden;
+    vertical-align: middle;
+    padding: 0.25rem;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler:not([data-spoiler-revealed='true']):hover) {
+    background: var(--comment-next-spoiler-mask-hover-bg-color, #3b4559);
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler:focus-visible) {
+    outline: 2px solid var(--comment-next-primary-color, #2563eb);
+    outline-offset: 2px;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler:not([data-spoiler-revealed='true']) *) {
+    color: transparent;
+    text-decoration: none;
+    pointer-events: none;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler:not([data-spoiler-revealed='true']) img) {
+    filter: blur(18px) brightness(0.45);
+    opacity: 0.72;
+    transform: scale(1.04);
+    transition: filter 200ms ease, opacity 200ms ease, transform 200ms ease;
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler[data-spoiler-revealed='true']) {
+    background: var(--comment-next-spoiler-revealed-bg-color, rgb(100 116 139 / 0.1));
+    color: inherit;
+    user-select: text;
+    border-bottom: 1px dashed var(--comment-next-spoiler-revealed-border-color, rgb(100 116 139 / 0.34));
+  }
+
+  .comment-next-comment-content :global(code.comment-next-spoiler[data-spoiler-revealed='true'] img) {
+    filter: none;
+    opacity: 1;
+    transform: none;
+    transition: filter 200ms ease, opacity 200ms ease, transform 200ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .comment-next-comment-content :global(code.comment-next-spoiler),
+    .comment-next-comment-content :global(code.comment-next-spoiler img) {
+      transition: none;
+    }
   }
 
   .comment-next-comment-content :global(pre) {

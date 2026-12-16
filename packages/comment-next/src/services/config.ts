@@ -41,6 +41,12 @@ export interface CommentNextBasicConfig {
   showPrivateCommentBadge?: boolean;
   showCommenterDevice?: boolean;
   enableImageLightbox?: boolean;
+  enableSpoiler?: boolean;
+  enableDrawing?: boolean;
+  enableSharePoster?: boolean;
+  enableTimeCapsule?: boolean;
+  enableOnThisDay?: boolean;
+  enableReaderAchievements?: boolean;
 }
 
 export interface CommentNextSecurityConfig {
@@ -76,6 +82,11 @@ export interface CommentNextUploadConfig {
   authenticatedMaxSizeKb?: number;
 }
 
+export interface CommentNextCustomStamp {
+  label: string;
+  image?: string;
+}
+
 export interface CommentNextReactionConfig {
   enabled?: boolean;
   allowAnonymous?: boolean;
@@ -86,6 +97,7 @@ export interface CommentNextReactionConfig {
   subjectItems?: CommentNextReactionOption[];
   commentItems?: CommentNextReactionOption[];
   items?: CommentNextReactionOption[];
+  customStamps?: CommentNextCustomStamp[];
 }
 
 export type CommentNextReactionOptionType = 'EMOJI' | 'IMAGE';

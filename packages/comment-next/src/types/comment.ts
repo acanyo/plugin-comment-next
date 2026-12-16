@@ -58,8 +58,10 @@ export interface CommentNextComment {
   creationTime?: string;
   approved?: boolean;
   private?: boolean;
+  capsuleOpenAt?: string;
   top?: boolean;
   featured?: boolean;
+  stamp?: string;
   priority?: number;
   quoteReplyId?: string;
   replyToName?: string;

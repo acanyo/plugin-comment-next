@@ -28,7 +28,13 @@ public class SettingConfigGetterImpl implements SettingConfigGetter {
     public Mono<BasicConfig> getBasicConfig() {
         return settingFetcher.fetch(BasicConfig.GROUP, BasicConfig.class)
             .defaultIfEmpty(new BasicConfig())
-            .onErrorReturn(new BasicConfig());
+            .onErrorResume(error -> {
+                log.warn("Unable to read basic comment settings ({})", error.getClass().getSimpleName());
+                var fallback = new BasicConfig();
+                fallback.setEnableOnThisDay(false);
+                fallback.setEnableReaderAchievements(false);
+                return Mono.just(fallback);
+            });
     }
 
     @Override

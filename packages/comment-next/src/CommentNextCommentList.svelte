@@ -86,6 +86,8 @@ const {
 } = $props();
 
 let refreshRevision = $state(0);
+let recentStampedId = $state('');
+let recentStampTimer: number | undefined;
 let detail = $state(false);
 let detailReply = $state('');
 function pageFromUrl() {
@@ -156,9 +158,29 @@ onMount(() => {
 
   window.addEventListener('halo:comment:created', handleCreated);
   const section = listElement;
-  const handleManaged = () => {
+  const handleManaged = (event: Event) => {
+    const customEvent = event as CustomEvent<{
+      stampedId?: string;
+    }>;
+    const stampedId =
+      typeof customEvent.detail?.stampedId === 'string'
+        ? customEvent.detail.stampedId
+        : '';
     void loadComments(page, parseCommentAnchor(location.hash)).then((ok) => {
-      if (ok) refreshRevision++;
+      if (ok) {
+        if (recentStampTimer !== undefined) {
+          window.clearTimeout(recentStampTimer);
+          recentStampTimer = undefined;
+        }
+        recentStampedId = stampedId;
+        if (stampedId) {
+          recentStampTimer = window.setTimeout(() => {
+            recentStampedId = '';
+            recentStampTimer = undefined;
+          }, 900);
+        }
+        refreshRevision++;
+      }
     });
   };
   section?.addEventListener('comment-next-managed', handleManaged);
@@ -173,6 +195,10 @@ onMount(() => {
     pendingLoad?.controller.abort();
     clearHighlight?.();
     clearRefreshTimers();
+    if (recentStampTimer !== undefined) {
+      window.clearTimeout(recentStampTimer);
+      recentStampTimer = undefined;
+    }
   };
 });
 
@@ -486,6 +512,7 @@ function resolvePaginationItems(
     {emoteConfig}
     {avatarConfig}
     {emotePacks}
+    {recentStampedId}
   />
 {/snippet}
 

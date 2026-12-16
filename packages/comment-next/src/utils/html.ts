@@ -5,6 +5,11 @@ import {
   sanitizeLottieElement,
 } from './lottie-html';
 import { unwrapMarkdownLink } from './markdown-link';
+import {
+  isSpoilerElement,
+  normalizeCodeClassAttribute,
+  SPOILER_SELECTOR,
+} from './spoiler';
 
 const ALLOWED_TAGS = new Set([
   'a',
@@ -31,6 +36,7 @@ const ALLOWED_TAGS = new Set([
 const GLOBAL_ALLOWED_ATTRIBUTES = new Set(['title']);
 const DISPLAY_TAG_ALLOWED_ATTRIBUTES: Record<string, Set<string>> = {
   a: new Set(['href', 'title']),
+  code: new Set(['class']),
   img: new Set([
     'src',
     'alt',
@@ -138,7 +144,11 @@ function sanitizeElement(element: Element, options: SanitizeOptions): void {
     }
 
     if (!options.allowImages) {
-      element.remove();
+      if (element.closest(SPOILER_SELECTOR)) {
+        element.replaceWith(document.createTextNode('[图片]'));
+      } else {
+        element.remove();
+      }
       return;
     }
   }
@@ -170,6 +180,16 @@ function sanitizeElement(element: Element, options: SanitizeOptions): void {
 
     if (attributeName === 'href' && !isSafeHref(attribute.value)) {
       element.removeAttribute(attribute.name);
+      continue;
+    }
+
+    if (tagName === 'code' && attributeName === 'class') {
+      const normalizedClass = normalizeCodeClassAttribute(attribute.value);
+      if (normalizedClass) {
+        element.setAttribute('class', normalizedClass);
+      } else {
+        element.removeAttribute(attribute.name);
+      }
     }
   }
 
@@ -183,6 +203,14 @@ function sanitizeElement(element: Element, options: SanitizeOptions): void {
   }
 
   sanitizeChildren(element, options);
+
+  if (
+    isSpoilerElement(element) &&
+    !element.textContent?.trim() &&
+    !element.querySelector('img, halo-lottie')
+  ) {
+    element.remove();
+  }
 }
 
 function sanitizeImage(

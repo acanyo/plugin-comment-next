@@ -5,6 +5,7 @@ import com.xhhao.comment.widget.avatar.CommentNextWeAvatarUrl;
 import com.xhhao.comment.widget.badge.CommentNextBadgeIdentity;
 import com.xhhao.comment.widget.badge.CommentNextBadgeProfileService;
 import com.xhhao.comment.widget.comment.CommentNextCounterService;
+import com.xhhao.comment.widget.comment.CommentPreview;
 import com.xhhao.comment.widget.identity.CommentNextEmailHash;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,7 +19,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.jsoup.Jsoup;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -230,7 +230,7 @@ public class CommentNextCommentRankingService {
             return "";
         }
 
-        var text = Jsoup.parse(source).text().replaceAll("\\s+", " ").trim();
+        var text = CommentPreview.text(source).replaceAll("\\s+", " ").trim();
         if (text.length() <= MAX_EXCERPT_LENGTH) {
             return text;
         }

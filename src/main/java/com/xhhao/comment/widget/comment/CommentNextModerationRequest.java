@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record CommentNextModerationRequest(
     Boolean top,
     Boolean featured,
-    Integer priority
+    Integer priority,
+    String stamp
 ) {
 }

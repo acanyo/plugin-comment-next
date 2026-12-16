@@ -18,6 +18,8 @@ class SettingConfigGetterImplTest {
         var data = Map.of(
             "basic", """
                 {"size":25,"allowNotificationConfigurable":true,
+                 "enableTimeCapsule":true,"enableSpoiler":true,
+                 "enableOnThisDay":false,"enableReaderAchievements":false,
                  "editor":{"enableEmoji":false,"placeholder":"说点什么"},
                  "interactionPlus":{"enabled":false}}
                 """,
@@ -31,6 +33,7 @@ class SettingConfigGetterImplTest {
                 """,
             "reaction", """
                 {"enabled":true,
+                 "customStamps":[{"label":"好主意","image":"/upload/stamp.png"}],
                  "badge":{"enableFirstCommentBadge":false,"adminIdentifiers":[{"username":"owner"}]},
                  "ranking":{"excludedUsers":[{"username":"bot"}]}}
                 """,
@@ -82,6 +85,12 @@ class SettingConfigGetterImplTest {
         var getter = new SettingConfigGetterImpl(fetcher);
 
         assertThat(getter.getBasicConfig().block().getSize()).isEqualTo(25);
+        assertThat(getter.getBasicConfig().block().isEnableTimeCapsule()).isTrue();
+        assertThat(new SettingConfigGetter.BasicConfig().isEnableTimeCapsule()).isFalse();
+        assertThat(new SettingConfigGetter.BasicConfig().isEnableOnThisDay()).isTrue();
+        assertThat(new SettingConfigGetter.BasicConfig().isEnableReaderAchievements()).isTrue();
+        assertThat(getter.getBasicConfig().block().isEnableOnThisDay()).isFalse();
+        assertThat(getter.getBasicConfig().block().isEnableReaderAchievements()).isFalse();
         assertThat(getter.getInteractionPlusConfig().block().isEnabled()).isFalse();
         assertThat(getter.getAvatarServiceConfig().block().getService()).isEqualTo("gravatar");
         assertThat(getter.getQqProfileConfig().block().isEnabled()).isTrue();
@@ -89,6 +98,8 @@ class SettingConfigGetterImplTest {
         assertThat(getter.getUploadConfig().block().isEnabled()).isTrue();
         assertThat(getter.getEmoteConfig().block().isDefaultPaused()).isFalse();
         assertThat(getter.getReactionConfig().block().isEnabled()).isTrue();
+        assertThat(getter.getReactionConfig().block().getCustomStamps()).containsExactly(
+            new SettingConfigGetter.ReactionConfig.CustomStamp("好主意", "/upload/stamp.png"));
         assertThat(getter.getBadgeConfig().block().isEnableFirstCommentBadge()).isFalse();
         assertThat(getter.getBadgeConfig().block().getAdminIdentifiers()).hasSize(1);
         assertThat(getter.getRankingConfig().block().getExcludedUsers()).hasSize(1);

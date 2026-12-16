@@ -1,4 +1,7 @@
 <script lang="ts">
+import { version as capWasmVersion } from '@cap.js/wasm/package.json';
+import type { CapWidget } from 'cap-widget';
+import { version as capWidgetVersion } from 'cap-widget/package.json';
 import { tick } from 'svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
 import CommentNextImageCaptcha from './CommentNextImageCaptcha.svelte';
@@ -42,11 +45,6 @@ type AltchaWidgetElement = HTMLElement & {
   }) => Promise<{ payload: string } | null>;
 };
 
-type CapWidgetElement = HTMLElement & {
-  reset?: () => void;
-  token?: string | null;
-};
-
 type TurnstileApi = {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
   reset: (widgetId?: string) => void;
@@ -63,7 +61,7 @@ type GrecaptchaApi = {
 const GEETEST_SCRIPT = 'https://static.geetest.com/v4/gt4.js';
 const PLUGIN_STATIC_BASE = '/plugins/PluginCommentNext/assets/static';
 const ALTCHA_SCRIPT = `${PLUGIN_STATIC_BASE}/vendor/altcha/altcha.i18n.min.js`;
-const CAP_SCRIPT = `${PLUGIN_STATIC_BASE}/vendor/cap/cap.min.js`;
+const CAP_ASSETS = `${PLUGIN_STATIC_BASE}/vendor/cap`;
 const TURNSTILE_SCRIPT =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&hl=zh-CN';
 const RECAPTCHA_DEFAULT_ACTION = 'comment';
@@ -107,7 +105,7 @@ let geeTestElement = $state<HTMLDivElement | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let altchaElement = $state<AltchaWidgetElement | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
-let capElement = $state<CapWidgetElement | undefined>();
+let capElement = $state<CapWidget | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
 let turnstileElement = $state<HTMLDivElement | undefined>();
 // biome-ignore lint/style/useConst: Svelte assigns this through bind:this.
@@ -364,7 +362,11 @@ async function renderCap(isCancelled: () => boolean) {
     providerError = '';
     onChange('');
     cleanupCap();
-    await loadScript(resolveStaticAssetUrl(CAP_SCRIPT));
+    // Cap starts fetching WASM as the script loads. Respect host overrides.
+    const assets = resolveStaticAssetUrl(CAP_ASSETS);
+    window.CAP_CUSTOM_WASM_URL ||= `${assets}/cap_wasm_bg.wasm?version=${capWasmVersion}`;
+    window.CAP_CUSTOM_HASHWX_URL ||= `${assets}/hashwx.wasm?version=${capWasmVersion}`;
+    await loadScript(`${assets}/cap.min.js?version=${capWidgetVersion}`);
     await waitForCapElement(capElement, isCancelled);
     if (isCancelled() || !capElement) {
       providerLoading = false;
@@ -786,7 +788,7 @@ function cleanupAltchaListeners() {
 }
 
 async function waitForCapElement(
-  element: CapWidgetElement,
+  element: CapWidget,
   isCancelled: () => boolean
 ) {
   await customElements.whenDefined('cap-widget');
@@ -802,7 +804,7 @@ async function waitForCapElement(
   throw new Error('Cap widget is not ready');
 }
 
-function configureCapElement(element: CapWidgetElement, apiEndpoint: string) {
+function configureCapElement(element: CapWidget, apiEndpoint: string) {
   element.setAttribute('data-cap-api-endpoint', apiEndpoint);
   element.setAttribute('data-cap-i18n-initial-state', '点击开始安全验证');
   element.setAttribute('data-cap-i18n-verifying-label', '正在验证');
@@ -821,10 +823,7 @@ function configureCapElement(element: CapWidgetElement, apiEndpoint: string) {
   element.setAttribute('data-cap-disable-haptics', '');
 }
 
-function attachCapListeners(
-  element: CapWidgetElement,
-  isCancelled: () => boolean
-) {
+function attachCapListeners(element: CapWidget, isCancelled: () => boolean) {
   cleanupCapListeners();
   capSolveListener = (event: Event) => {
     if (isCancelled()) {

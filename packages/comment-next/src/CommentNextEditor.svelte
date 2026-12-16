@@ -12,6 +12,11 @@ import {
   restoreTextSelectionOffset,
 } from './utils/autolink';
 import { isImageFile } from './utils/image-files';
+import {
+  isSelectionInSpoiler,
+  type SpoilerToggleResult,
+  toggleSpoilerInEditor,
+} from './utils/spoiler';
 import { anchoredPanelStyle, openTopLayer } from './utils/top-layer';
 
 type PendingCommandTrigger = {
@@ -63,8 +68,11 @@ const {
   aiAssistantAvatar = '',
   aiMentionEnabled = true,
   allowImages = true,
+  enableSpoiler = true,
   readOnly = false,
   onChange = () => {},
+  onSpoilerStateChange = () => {},
+  onSpoilerFeedback = () => {},
   onImagePaste = () => {},
   onCommandMenuRequest = () => {},
   onCloseAiPanel = () => {},
@@ -86,8 +94,11 @@ const {
   aiAssistantAvatar?: string;
   aiMentionEnabled?: boolean;
   allowImages?: boolean;
+  enableSpoiler?: boolean;
   readOnly?: boolean;
   onChange?: (html: string) => void;
+  onSpoilerStateChange?: (active: boolean) => void;
+  onSpoilerFeedback?: (message: string) => void;
   onImagePaste?: (files: File[]) => Promise<void> | void;
   onCommandMenuRequest?: () => void;
   onCloseAiPanel?: () => void;
@@ -207,6 +218,28 @@ export function setHtml(html: string) {
 
 export function focus() {
   editorElement?.focus();
+}
+
+export function isSpoilerActive(): boolean {
+  return isSelectionInSpoiler(editorElement, selectedMedia);
+}
+
+export function toggleSpoiler(): SpoilerToggleResult {
+  if (!editorElement || readOnly || !enableSpoiler) {
+    return { changed: false, active: false };
+  }
+
+  const result = toggleSpoilerInEditor(editorElement, selectedMedia);
+  if (result.changed) {
+    onChange(getHtml());
+    updateResizeHandlePosition();
+  }
+  syncSpoilerSelectionState();
+  return result;
+}
+
+function syncSpoilerSelectionState() {
+  onSpoilerStateChange(isSelectionInSpoiler(editorElement, selectedMedia));
 }
 
 export function insertText(value: string) {
@@ -396,12 +429,14 @@ function handleEditorPointerDown(event: PointerEvent) {
 function selectMedia(media: ResizableMedia) {
   selectedMedia = media;
   updateResizeHandlePosition();
+  syncSpoilerSelectionState();
 }
 
 function clearSelectedMedia() {
   resizeState = undefined;
   selectedMedia = undefined;
   resizeHandleStyle = '';
+  syncSpoilerSelectionState();
 }
 
 function updateResizeHandlePosition() {
@@ -531,6 +566,21 @@ function clampMediaDimension(value: number): number {
 }
 
 function handleEditorKeyDown(event: KeyboardEvent) {
+  if (
+    enableSpoiler &&
+    !readOnly &&
+    (event.metaKey || event.ctrlKey) &&
+    event.shiftKey &&
+    event.key.toLowerCase() === 's'
+  ) {
+    event.preventDefault();
+    const result = toggleSpoiler();
+    if (!result.changed && result.message) {
+      onSpoilerFeedback(result.message);
+    }
+    return;
+  }
+
   if (
     mentionSuggestionVisible &&
     (event.key === 'Enter' || event.key === 'Tab')
@@ -1113,6 +1163,8 @@ function handleDrop(event: DragEvent) {
     aria-label={label}
     oninput={handleEditorInput}
     onpointerdown={handleEditorPointerDown}
+    onkeyup={syncSpoilerSelectionState}
+    onpointerup={syncSpoilerSelectionState}
     onkeydown={handleEditorKeyDown}
     onblur={handleEditorBlur}
     ondragenter={handleDragEnter}
@@ -1297,6 +1349,27 @@ function handleDrop(event: DragEvent) {
     max-width: 100%;
   }
 
+  .comment-next-editor :global(code.comment-next-spoiler) {
+    display: inline;
+    padding: 0.0625rem 0.3125rem;
+    border: 1px dashed var(--comment-next-spoiler-revealed-border-color, rgb(100 116 139 / 0.45));
+    border-radius: 0.3125rem;
+    background: var(--comment-next-spoiler-revealed-bg-color, rgb(100 116 139 / 0.12));
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .comment-next-editor :global(code.comment-next-spoiler:has(img)) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0.25rem;
+    vertical-align: middle;
+  }
+
   .comment-next-editor-resize-handle {
     --at-apply: absolute z-30 box-border h-3.5 w-3.5 cursor-nwse-resize rounded-[0.1875rem] border-2 border-solid border-white bg-[var(--comment-next-primary-color,rgb(59,130,246))] p-0 shadow-[0_1px_4px_rgb(15_23_42_/_0.35)];
     touch-action: none;
@@ -1405,10 +1478,10 @@ function handleDrop(event: DragEvent) {
 
   @container comment-next-composer (max-width: 36rem) {
     .comment-next-editor {
-      min-height: var(--comment-next-editor-mobile-min-height, var(--comment-next-composer-default-mobile-height, 7rem));
+      min-height: var(--comment-next-editor-mobile-min-height, var(--comment-next-composer-default-mobile-height, 4.25rem));
       padding: var(
         --comment-next-editor-mobile-padding,
-        var(--comment-next-editor-padding, 0.8125rem var(--comment-next-composer-gutter) 0.625rem)
+        var(--comment-next-editor-padding, 0.625rem var(--comment-next-composer-gutter) 0.5rem)
       );
       font-size: 1rem;
     }

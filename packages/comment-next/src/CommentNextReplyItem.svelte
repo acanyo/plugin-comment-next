@@ -1,15 +1,15 @@
 <script lang="ts">
-import { onDestroy } from 'svelte';
 import { resolveCommentBadges } from './badges/resolve';
 import CommentNextAvatar from './CommentNextAvatar.svelte';
 import CommentNextBadge from './CommentNextBadge.svelte';
 import CommentNextCommentMeta from './CommentNextCommentMeta.svelte';
 import CommentNextContent from './CommentNextContent.svelte';
+import CommentNextEntryActions from './CommentNextEntryActions.svelte';
 import CommentNextHipAuthor from './CommentNextHipAuthor.svelte';
 import CommentNextIcon from './CommentNextIcon.svelte';
 import CommentNextManage from './CommentNextManage.svelte';
 import CommentNextReactionButton from './CommentNextReactionButton.svelte';
-import CommentNextReportButton from './CommentNextReportButton.svelte';
+import CommentNextStamp from './CommentNextStamp.svelte';
 import { upvoteCommentTarget } from './services/comments';
 import type {
   CommentNextAvatarConfig,
@@ -18,19 +18,12 @@ import type {
   CommentNextReportConfig,
 } from './services/config';
 import { hasAuthorIdentity } from './services/interaction-plus';
-import {
-  useCommentManager,
-  useWidgetSettings,
-} from './services/widget-context';
+import { useThreadNarrow, useWidgetSettings } from './services/widget-context';
 import type {
   CommentNextBadgeConfig,
   CommentNextComment,
 } from './types/comment';
-import {
-  commentAnchor,
-  getCommentAnchorHref,
-  nativeCommentLink,
-} from './utils/comment-anchor';
+import { commentAnchor, nativeCommentLink } from './utils/comment-anchor';
 import {
   COMMENT_NEXT_UPVOTED_REPLIES_KEY,
   hasRememberedUpvote,
@@ -40,13 +33,15 @@ import {
 } from './utils/upvote';
 
 const settings = useWidgetSettings();
-const canManage = useCommentManager();
-// biome-ignore lint/style/useConst: Updated in the template via toggle and bind:open.
+const threadNarrow = useThreadNarrow();
+const narrowActions = $derived(threadNarrow());
+// biome-ignore lint/style/useConst: Svelte assigns this through bind:open.
 let manageOpen = $state(false);
 const {
   baseUrl = '',
   reply,
   parentName,
+  parentComment,
   badgeConfig = {},
   replyToName = '',
   replying = false,
@@ -59,11 +54,13 @@ const {
   reportConfig,
   emoteConfig,
   avatarConfig,
+  recentStampedId = '',
   onReply = () => {},
 }: {
   baseUrl?: string;
   reply: CommentNextComment;
   parentName?: string;
+  parentComment?: CommentNextComment;
   badgeConfig?: CommentNextBadgeConfig;
   replyToName?: string;
   replying?: boolean;
@@ -76,21 +73,19 @@ const {
   reportConfig?: CommentNextReportConfig;
   emoteConfig?: CommentNextEmoteConfig;
   avatarConfig?: CommentNextAvatarConfig;
+  recentStampedId?: string;
   onReply?: (reply: CommentNextComment) => void;
 } = $props();
 
 let previousReplyId = $state('');
 let upvoted = $state(false);
 let upvotes = $state(0);
-let linkCopied = $state(false);
-let linkCopyTimer: number | undefined;
 
 const badges = $derived(resolveCommentBadges(reply, { config: badgeConfig }));
 const useHipAuthor = $derived(hasAuthorIdentity(reply.author));
 const replyReactionEnabled = $derived(
   Boolean(reactionConfig?.enabled && reactionConfig.replyEnabled !== false)
 );
-
 $effect(() => {
   if (previousReplyId !== reply.id) {
     previousReplyId = reply.id;
@@ -104,54 +99,9 @@ $effect(() => {
       rememberedUpvoteCount(COMMENT_NEXT_UPVOTED_REPLIES_KEY, reply.id) ??
         (rememberedUpvote ? 1 : 0)
     );
-    linkCopied = false;
+    manageOpen = false;
   }
 });
-
-onDestroy(() => {
-  if (linkCopyTimer !== undefined) {
-    window.clearTimeout(linkCopyTimer);
-  }
-});
-
-async function handleAnchorClick(event: MouseEvent) {
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    event.button !== 0 ||
-    typeof window === 'undefined' ||
-    !navigator.clipboard?.writeText
-  ) {
-    return;
-  }
-
-  const href =
-    reply.permalink ||
-    (parentName
-      ? nativeCommentLink(parentName, reply.id)
-      : getCommentAnchorHref('reply', reply.id));
-  const url = new URL(href, location.href);
-  if (!['https:', 'http:'].includes(url.protocol)) return;
-  event.preventDefault();
-  try {
-    if (url.origin === location.origin && url.pathname === location.pathname)
-      history.replaceState(history.state, '', url);
-    await navigator.clipboard.writeText(url.href);
-    linkCopied = true;
-    if (linkCopyTimer !== undefined) {
-      window.clearTimeout(linkCopyTimer);
-    }
-    linkCopyTimer = window.setTimeout(() => {
-      linkCopied = false;
-      linkCopyTimer = undefined;
-    }, 1800);
-  } catch {
-    if (url.origin === location.origin && url.pathname === location.pathname)
-      window.location.hash = url.hash;
-  }
-}
 
 async function handleUpvote() {
   if (upvoted) {
@@ -285,14 +235,33 @@ function highlightQuote(navigate: boolean) {
 
     <CommentNextCommentMeta entry={reply} {showCommenterDevice} />
 
-    <CommentNextContent
-      content={reply.content}
-      {aiMentionName}
-      {enableImageLightbox}
-      allowedLottieHosts={emoteConfig?.allowedHosts}
-    />
+    <div
+      class="comment-next-reply-body"
+      class:comment-next-reply-body-stamped={Boolean(reply.stamp)}
+    >
+      <CommentNextContent
+        content={reply.content}
+        {aiMentionName}
+        {enableImageLightbox}
+        allowedLottieHosts={emoteConfig?.allowedHosts}
+      />
+      {#if reply.stamp}
+        <div class="comment-next-reply-stamp-slot">
+          <CommentNextStamp
+            stamp={reply.stamp}
+            customStamps={reactionConfig?.customStamps}
+            {baseUrl}
+            compact
+            animate={recentStampedId === reply.id}
+          />
+        </div>
+      {/if}
+    </div>
 
-    <div class="comment-next-reply-actions">
+    <div
+      class="comment-next-reply-actions"
+      class:comment-next-reply-actions-narrow={narrowActions}
+    >
       {#if replyReactionEnabled}
         <CommentNextReactionButton
           {baseUrl}
@@ -318,41 +287,25 @@ function highlightQuote(navigate: boolean) {
         <CommentNextIcon name="reply" size={13} />
         回复
       </button>
-      <CommentNextReportButton
-        {baseUrl}
-        targetType="REPLY"
-        name={reply.id}
-        {loggedIn}
-        config={reportConfig}
-        {demoData}
-        compact
-      />
-      <a
-        class="comment-next-reply-anchor"
-        class:comment-next-reply-anchor-copied={linkCopied}
-        href={reply.permalink || (parentName ? nativeCommentLink(parentName, reply.id) : getCommentAnchorHref('reply', reply.id))}
-        aria-label={linkCopied ? '已复制回复链接' : '复制并定位到此回复'}
-        title={linkCopied ? '已复制链接' : '复制回复链接'}
-        onclick={handleAnchorClick}
-      >
-        <CommentNextIcon name={linkCopied ? 'check' : 'link'} size={13} />
-        {linkCopied ? '已复制' : '链接'}
-      </a>
-      {#if canManage()}
-        <button
-          class="comment-next-reply-manage-trigger"
-          type="button"
-          aria-label="管理回复"
-          aria-expanded={manageOpen}
-          onclick={() => (manageOpen = !manageOpen)}
-        >
-          <CommentNextIcon name="sliders" size={13} />
-          管理
-        </button>
-      {/if}
+
+      {#key reply.id}
+        <CommentNextEntryActions
+          {baseUrl}
+          entry={reply}
+          targetType="REPLY"
+          {parentName}
+          {parentComment}
+          {replyToName}
+          {loggedIn}
+          {demoData}
+          {reportConfig}
+          bind:manageOpen
+        />
+      {/key}
     </div>
 
     <CommentNextManage {baseUrl} entry={reply} resource="replies" bind:open={manageOpen} />
+
   </div>
 </article>
 
@@ -397,9 +350,41 @@ function highlightQuote(navigate: boolean) {
     min-width: 0;
   }
 
-  .comment-next-reply-main > :global(.comment-next-comment-content) {
+  .comment-next-reply-main > :global(.comment-next-comment-content),
+  .comment-next-reply-body > :global(.comment-next-comment-content) {
     font-size: 0.875rem;
     line-height: 1.6;
+  }
+
+  .comment-next-reply-body {
+    min-width: 0;
+  }
+
+  .comment-next-reply-body-stamped {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.3125rem 0.625rem;
+  }
+
+  .comment-next-reply-stamp-slot {
+    justify-self: end;
+    align-self: end;
+    padding-block: 0.125rem;
+    padding-inline-end: 0.125rem;
+    max-width: 100%;
+  }
+
+  @container comment-next-thread (max-width: 30rem) {
+    .comment-next-reply-body-stamped {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.3125rem;
+    }
+
+    .comment-next-reply-stamp-slot {
+      justify-self: start;
+      padding-inline-end: 0;
+    }
   }
 
   .comment-next-reply-meta {
@@ -502,9 +487,30 @@ function highlightQuote(navigate: boolean) {
     margin-inline-start: -0.35rem;
   }
 
+  .comment-next-reply-actions-narrow {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    min-width: 0;
+    margin-block-start: 0.1875rem;
+    margin-inline-end: 0;
+  }
+
+  .comment-next-reply-actions-narrow > button {
+    min-height: 2.25rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .comment-next-reply-actions-narrow :global(.comment-next-target-reaction) {
+    min-width: 0;
+  }
+
+  .comment-next-reply-actions-narrow :global(.comment-next-target-reaction-button) {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+  }
+
   .comment-next-reply-actions > button,
-  .comment-next-reply-anchor,
-  .comment-next-reply-actions :global(.comment-next-report-button),
   .comment-next-reply-actions :global(.comment-next-target-reaction-button) {
     box-sizing: border-box;
     min-height: var(--reply-action-height);
@@ -516,32 +522,7 @@ function highlightQuote(navigate: boolean) {
     transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
   }
 
-  .comment-next-reply-anchor-copied,
-  .comment-next-reply-anchor-copied:hover {
-    color: var(--comment-next-primary-color, #3b82f6);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .comment-next-reply-anchor,
-    .comment-next-reply-manage-trigger,
-    .comment-next-reply-actions :global(.comment-next-report-button) {
-      opacity: 0.45;
-    }
-
-    .comment-next-reply-item:hover .comment-next-reply-anchor,
-    .comment-next-reply-item:hover .comment-next-reply-manage-trigger,
-    .comment-next-reply-item:hover .comment-next-reply-actions :global(.comment-next-report-button),
-    .comment-next-reply-item:focus-within .comment-next-reply-anchor,
-    .comment-next-reply-item:focus-within .comment-next-reply-manage-trigger,
-    .comment-next-reply-item:focus-within .comment-next-reply-actions :global(.comment-next-report-button),
-    .comment-next-reply-manage-trigger[aria-expanded='true'],
-    .comment-next-reply-anchor-copied {
-      opacity: 1;
-    }
-  }
-
-  .comment-next-reply-actions > button,
-  .comment-next-reply-anchor {
+  .comment-next-reply-actions > button {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -556,19 +537,12 @@ function highlightQuote(navigate: boolean) {
   }
 
   .comment-next-reply-actions > button:hover,
-  .comment-next-reply-actions > button[aria-expanded='true'],
-  .comment-next-reply-anchor:hover {
+  .comment-next-reply-actions > button[aria-expanded='true'] {
     background: var(--comment-next-control-hover-bg-color, #eef2f4);
     color: var(--comment-next-primary-color, #3b82f6);
   }
 
-  .comment-next-reply-actions :global(.comment-next-report-button:hover:not(:disabled)) {
-    background: var(--comment-next-control-hover-bg-color, #eef2f4);
-  }
-
   .comment-next-reply-actions > button:focus-visible,
-  .comment-next-reply-anchor:focus-visible,
-  .comment-next-reply-actions :global(.comment-next-report-button:focus-visible),
   .comment-next-reply-actions :global(.comment-next-target-reaction-button:focus-visible) {
     outline: 2px solid var(--comment-next-focus-border-color, #3b82f6);
     outline-offset: 1px;
@@ -580,7 +554,7 @@ function highlightQuote(navigate: boolean) {
 
   @container comment-next-thread (max-width: 36rem) {
     .comment-next-reply-item {
-      --reply-action-height: 2rem;
+      --reply-action-height: 2.25rem;
       column-gap: 0.4375rem;
     }
 

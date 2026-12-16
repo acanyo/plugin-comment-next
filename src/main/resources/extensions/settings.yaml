@@ -94,6 +94,36 @@ spec:
           help: 开启后，点击评论或回复中的图片可全屏预览
           value: true
         - $formkit: switch
+          label: 允许标记剧透
+          name: enableSpoiler
+          value: true
+          help: 在评论框选中文字或图片后标记剧透。关闭入口不会影响已有剧透的折叠与展开。剧透内容仍是公开的。
+        - $formkit: switch
+          label: 启用手绘涂鸦
+          name: enableDrawing
+          value: true
+          help: 仅对能上传图片的读者显示，涂鸦按 PNG 图片处理，受现有上传权限和大小限制。
+        - $formkit: switch
+          label: 启用评论分享海报
+          name: enableSharePoster
+          value: true
+          help: 为公开且已审核的评论和回复提供生成图片的入口，海报在读者浏览器内生成。
+        - $formkit: switch
+          label: 允许发布时光胶囊
+          name: enableTimeCapsule
+          value: false
+          help: 主评论可设置 1 分钟至 365 天后的开启时间。开启前按私密评论处理，到期且审核通过后公开。关闭此选项不影响已设置的胶囊。
+        - $formkit: switch
+          label: 那年今日
+          name: enableOnThisDay
+          value: true
+          help: 仅向登录读者本人展示往年同月同日在公开文章和独立页面下的公开留言。按 Halo 服务器时区计算，没有回忆时自动隐藏。
+        - $formkit: switch
+          label: 读者成就系统
+          name: enableReaderAchievements
+          value: true
+          help: 允许登录读者查看个人徽章、成就与进度，并手动生成成就分享图。成就按当前公开且审核通过的留言统计。
+        - $formkit: switch
           label: 允许评论者选择是否接收回复通知
           name: allowNotificationConfigurable
           value: false
@@ -1108,6 +1138,27 @@ spec:
           name: allowAnonymous
           value: true
           help: 登录用户按账号防重复；未登录用户按匿名 cookie 防重复，可重复点击同一表情取消。
+        - $formkit: array
+          name: customStamps
+          label: 自定义博主印章
+          addLabel: 添加印章
+          value: []
+          help: 在前台管理菜单或控制台的评论和回复菜单中盖章。请使用不同的名称，改名或删除后已盖的印章会保留原文字。
+          itemLabels:
+            - type: text
+              label: $value.label
+          children:
+            - $formkit: text
+              name: label
+              label: 印章名称
+              validation: "required|length:1,12"
+              help: 最多 12 个字。
+            - $formkit: attachment
+              name: image
+              label: 印章图片
+              accepts:
+                - "image/*"
+              help: 可选。建议使用透明背景的图片，留空则展示文字印章。
         - $formkit: group
           name: badge
           label: 徽章设置

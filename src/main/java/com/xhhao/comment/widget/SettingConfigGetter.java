@@ -295,6 +295,9 @@ public interface SettingConfigGetter {
         private boolean enableSnippetComment = true;
         private boolean enableImageLightbox = true;
         private boolean enablePrivateComment;
+        private boolean enableTimeCapsule;
+        private boolean enableOnThisDay = true;
+        private boolean enableReaderAchievements = true;
         private boolean showPrivateCommentBadge = true;
     }
 
@@ -498,6 +501,11 @@ public interface SettingConfigGetter {
 
         @Getter(onMethod_ = @NonNull)
         private List<ReactionItemConfig> items = new ArrayList<>();
+
+        private List<CustomStamp> customStamps = List.of();
+
+        public record CustomStamp(String label, String image) {
+        }
 
         public ReactionConfig setSubjectPrompt(String subjectPrompt) {
             this.subjectPrompt = subjectPrompt == null || subjectPrompt.isBlank()

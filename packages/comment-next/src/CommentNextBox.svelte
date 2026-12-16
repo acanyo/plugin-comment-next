@@ -10,6 +10,7 @@ import type {
   CommentNextSecurityConfig,
   CommentNextUploadConfig,
 } from './services/config';
+import type { CurrentUser } from './services/current-user';
 import type {
   CommentNextComposerSubmitPayload,
   CommentNextCreatedEventDetail,
@@ -42,6 +43,7 @@ let {
   showSubmitArea = true,
   replyTarget = $bindable<CommentNextReplyTarget | undefined>(),
   onCreated = () => {},
+  onCurrentUserChange = () => {},
   aiConfig,
   uploadConfig,
   emoteConfig,
@@ -71,6 +73,7 @@ let {
   showSubmitArea?: boolean;
   replyTarget?: CommentNextReplyTarget;
   onCreated?: (detail: CommentNextCreatedEventDetail) => void;
+  onCurrentUserChange?: (user: CurrentUser | undefined) => void;
   aiConfig?: CommentNextAiConfig;
   uploadConfig?: CommentNextUploadConfig;
   emoteConfig?: CommentNextEmoteConfig;
@@ -160,6 +163,7 @@ const handleSubmit = $derived.by(() => {
           ...common,
           ...subjectRef,
           snippet: payload.snippet,
+          capsuleOpenAt: payload.capsuleOpenAt,
         });
     lastSubmission = {
       type: target ? 'reply' : 'comment',
@@ -230,4 +234,5 @@ function getSubjectDomId() {
   onCancel={cancelReply}
   onSubmit={handleSubmit}
   onCreated={handleCreated}
+  {onCurrentUserChange}
 />

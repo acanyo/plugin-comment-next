@@ -191,6 +191,12 @@ class CommentNextCommentMapper {
         node.put("top", spec != null && Boolean.TRUE.equals(spec.getTop()));
         node.put("priority", spec == null || spec.getPriority() == null ? 0 : spec.getPriority());
         node.put("featured", isFeatured(metadata));
+        if (metadata != null) {
+            var stamp = CommentNextModerationState.stampOf(metadata.getAnnotations());
+            if (StringUtils.hasText(stamp)) {
+                node.put("stamp", stamp);
+            }
+        }
     }
 
     /**

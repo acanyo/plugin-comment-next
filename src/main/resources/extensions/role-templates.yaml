@@ -68,6 +68,22 @@ rules:
 apiVersion: v1alpha1
 kind: Role
 metadata:
+  name: comment-next-reader-self
+  labels:
+    halo.run/role-template: "true"
+    halo.run/hidden: "true"
+    rbac.authorization.halo.run/aggregate-to-authenticated: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "评论组件 Next"
+    rbac.authorization.halo.run/display-name: "查看自己的那年今日与读者成就"
+rules:
+  - apiGroups: [ "api.commentnext.xhhao.com" ]
+    resources: [ "reader-memories", "reader-achievements" ]
+    verbs: [ "list" ]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
   name: comment-next-view-comment-search
   labels:
     halo.run/role-template: "true"
@@ -282,7 +298,7 @@ metadata:
     halo.run/role-template: "true"
   annotations:
     rbac.authorization.halo.run/module: "评论组件 Next"
-    rbac.authorization.halo.run/display-name: "管理评论精选、置顶、AI 拦截与 AI 回复"
+    rbac.authorization.halo.run/display-name: "管理评论精选、置顶、印章、AI 拦截与 AI 回复"
     rbac.authorization.halo.run/ui-permissions: |
       [ "plugin:comment-next:comments:moderate" ]
 rules:

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CommentNextCommentError,
   createComment,
+  createCommentSubmissionFingerprint,
   createReply,
   fetchCommentPage,
   fetchReplyPage,
@@ -121,7 +122,13 @@ describe('separate pinned comment response', () => {
       vi.fn().mockResolvedValue(
         Response.json({
           total: 1,
-          items: [{ metadata: { name: 'pinned-reply' }, top: true }],
+          items: [
+            {
+              metadata: { name: 'pinned-reply' },
+              top: true,
+              stamp: '已采纳',
+            },
+          ],
         })
       )
     );
@@ -129,5 +136,138 @@ describe('separate pinned comment response', () => {
     const result = await fetchReplyPage({ commentName: 'comment' });
     expect(result.items[0].id).toBe('pinned-reply');
     expect(result.items[0].top).toBe(true);
+    expect(result.items[0].stamp).toBe('已采纳');
+  });
+
+  it('adapts top-level stamp and annotation fallback on comments and replies', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          total: 2,
+          items: [
+            {
+              metadata: { name: 'stamped-top' },
+              stamp: '朕已阅',
+              spec: { content: '<p>Hi</p>' },
+              replies: {
+                total: 1,
+                items: [
+                  {
+                    metadata: {
+                      name: 'stamped-reply',
+                      annotations: {
+                        'commentnext.xhhao.com/stamp': '说到心坎了',
+                      },
+                    },
+                    spec: { content: '<p>Reply</p>' },
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      )
+    );
+
+    const result = await fetchCommentPage({
+      group: 'content.halo.run',
+      kind: 'Post',
+      name: 'post',
+      version: 'v1alpha1',
+    });
+
+    expect(result.items[0].stamp).toBe('朕已阅');
+    expect(result.items[0].replies?.[0].stamp).toBe('说到心坎了');
+  });
+
+  it('sends X-Comment-Next-Open-At header and hidden=true for time capsule comments and maps annotation back', async () => {
+    const openAt = '2027-01-01T00:00:00.000Z';
+    const fetchMock = vi.fn<
+      (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+    >(async () =>
+      Response.json({
+        metadata: {
+          name: 'capsule-1',
+          annotations: {
+            'commentnext.xhhao.com/capsule-open-at': openAt,
+          },
+        },
+        spec: {
+          content: '<p>写给 2027</p>',
+          hidden: true,
+          approved: true,
+        },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const created = await createComment({
+      group: 'content.halo.run',
+      kind: 'Post',
+      version: 'v1alpha1',
+      name: 'post-1',
+      content: '<p>写给 2027</p>',
+      hidden: false,
+      capsuleOpenAt: openAt,
+    });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(
+      (init?.headers as Record<string, string>)['X-Comment-Next-Open-At']
+    ).toBe(openAt);
+    expect(JSON.parse(String(init?.body)).hidden).toBe(true);
+    expect(created.private).toBe(true);
+    expect(created.capsuleOpenAt).toBe(openAt);
+  });
+
+  it('preserves legacy image submission fingerprints for ordinary and private comments while distinguishing capsuleOpenAt', async () => {
+    const postBodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<
+        (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+      >(async (_input, init) => {
+        postBodies.push(String(init?.body ?? ''));
+        return Response.json({
+          metadata: { name: 'comment-id' },
+          spec: { content: '<p>带图评论</p>' },
+        });
+      })
+    );
+
+    const publicOptions = {
+      group: 'content.halo.run',
+      kind: 'Post',
+      version: 'v1alpha1',
+      name: 'post-1',
+      content: '<p>带图评论</p>',
+      hidden: false,
+    };
+    const privateOptions = {
+      ...publicOptions,
+      hidden: true,
+    };
+
+    await createComment(publicOptions);
+    await createComment(privateOptions);
+
+    const publicFp = createCommentSubmissionFingerprint(publicOptions);
+    const privateFp = createCommentSubmissionFingerprint(privateOptions);
+    expect(publicFp).toBe(postBodies[0]);
+    expect(privateFp).toBe(postBodies[1]);
+
+    const fpA = createCommentSubmissionFingerprint({
+      ...privateOptions,
+      capsuleOpenAt: '2027-01-01T00:00:00.000Z',
+    });
+    const fpB = createCommentSubmissionFingerprint({
+      ...privateOptions,
+      capsuleOpenAt: '2027-01-02T00:00:00.000Z',
+    });
+
+    expect(fpA).not.toBe(privateFp);
+    expect(fpA).not.toBe(fpB);
   });
 });

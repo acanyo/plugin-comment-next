@@ -39,7 +39,7 @@ public class CommentNextModerationEndpoint implements CustomEndpoint {
     }
 
     private CommentNextModerationRequest emptyRequest() {
-        return new CommentNextModerationRequest(null, null, null);
+        return new CommentNextModerationRequest(null, null, null, null);
     }
 
     @Override
