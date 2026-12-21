@@ -60,15 +60,17 @@ function loadAllowedLottieHosts(): Promise<AllowedLottieHost[]> {
 </template>
 
 <style scoped>
-.comment-next-console-comment-content {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-}
+@layer halo-plugins.PluginCommentNext {
+  .comment-next-console-comment-content {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
 
-.comment-next-console-comment-content comment-next-content {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
+  .comment-next-console-comment-content comment-next-content {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 </style>

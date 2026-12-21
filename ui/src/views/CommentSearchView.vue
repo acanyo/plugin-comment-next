@@ -257,217 +257,222 @@ function submitEmailReplacement() {
 </script>
 
 <template>
-  <VPageHeader title="评论查询">
-    <template #icon>
-      <IconSearch class=":uno: h-6 w-6" />
-    </template>
-  </VPageHeader>
+  <div data-comment-next-ui>
+    <VPageHeader title="评论查询">
+      <template #icon>
+        <IconSearch class=":uno: h-6 w-6" />
+      </template>
+    </VPageHeader>
 
-  <div class=":uno: m-0 md:m-4">
-    <VCard :body-class="[':uno: !p-0']">
-      <template #header>
-        <div class=":uno: block w-full bg-gray-50 px-4 py-3">
-          <VTabbar v-model:active-id="replyQueue" :items="queueTabs" type="outline" class=":uno: mb-3" />
-          <div
-            class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
-          >
-            <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
-              <SearchInput
-                v-model="keyword"
-                placeholder="搜索内容、评论者、邮箱、IP、来源"
-              />
+    <div class=":uno: m-0 md:m-4">
+      <VCard :body-class="[':uno: !p-0']">
+        <template #header>
+          <div class=":uno: block w-full bg-surface-subtle px-4 py-3">
+            <VTabbar v-model:active-id="replyQueue" :items="queueTabs" variant="outline" class=":uno: mb-3" />
+            <div
+              class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
+            >
+              <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
+                <SearchInput
+                  v-model="keyword"
+                  placeholder="搜索内容、评论者、邮箱、IP、来源"
+                />
+              </div>
+
+              <VSpace spacing="lg" class=":uno: flex-wrap">
+                <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
+                <FilterDropdown v-if="!inReplyQueue" v-model="target" label="类型" :items="targetOptions" />
+                <FilterDropdown v-if="!inReplyQueue" v-model="status" label="状态" :items="statusOptions" />
+                <VButton
+                  size="sm"
+                  color="secondary"
+                  :class="{ ':uno: ring-1 ring-primary': hasAdvancedFilters }"
+                  @click="advancedVisible = !advancedVisible"
+                >
+                  {{ advancedVisible ? '收起条件' : '更多条件' }}
+                </VButton>
+                <VButton
+                  v-if="canReplaceEmail && !inReplyQueue"
+                  size="sm"
+                  color="secondary"
+                  @click="openEmailReplacement"
+                >
+                  批量替换邮箱
+                </VButton>
+                <button
+                  v-tooltip="'刷新'"
+                  type="button"
+                  class=":uno: group cursor-pointer rounded-base border-0 bg-transparent p-1 hover:bg-surface-hover"
+                  @click="loadItems()"
+                >
+                  <IconRefreshLine
+                    :class="{ ':uno: animate-spin text-foreground': fetching }"
+                    class=":uno: h-4 w-4 text-foreground-secondary group-hover:text-foreground"
+                  />
+                </button>
+              </VSpace>
             </div>
 
-            <VSpace spacing="lg" class=":uno: flex-wrap">
-              <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
-              <FilterDropdown v-if="!inReplyQueue" v-model="target" label="类型" :items="targetOptions" />
-              <FilterDropdown v-if="!inReplyQueue" v-model="status" label="状态" :items="statusOptions" />
-              <VButton
-                size="sm"
-                type="secondary"
-                :class="{ ':uno: ring-1 ring-primary': hasAdvancedFilters }"
-                @click="advancedVisible = !advancedVisible"
-              >
-                {{ advancedVisible ? '收起条件' : '更多条件' }}
-              </VButton>
-              <VButton
-                v-if="canReplaceEmail && !inReplyQueue"
-                size="sm"
-                type="secondary"
-                @click="openEmailReplacement"
-              >
-                批量替换邮箱
-              </VButton>
-              <button
-                v-tooltip="'刷新'"
-                type="button"
-                class=":uno: group cursor-pointer rounded border-0 bg-transparent p-1 hover:bg-gray-200"
-                @click="loadItems()"
-              >
-                <IconRefreshLine
-                  :class="{ ':uno: animate-spin text-gray-900': fetching }"
-                  class=":uno: h-4 w-4 text-gray-600 group-hover:text-gray-900"
+            <FormKit
+              v-if="inReplyQueue && canSelectPosts"
+              v-model="postName"
+              type="postSelect"
+              label="筛选文章"
+              placeholder="全部文章"
+              outer-class=":uno: mb-0 mt-3 max-w-sm"
+            />
+
+            <div
+              v-if="advancedVisible"
+              class=":uno: mt-4 grid grid-cols-1 gap-3 border-t border-solid border-border pt-4 sm:grid-cols-2 xl:grid-cols-5"
+            >
+              <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">
+                邮箱
+                <input
+                  v-model="email"
+                  type="search"
+                  placeholder="例如 example.com"
+                  class=":uno: h-9 rounded-base border border-solid border-input bg-surface px-3 text-sm text-foreground outline-none focus:border-primary"
                 />
-              </button>
-            </VSpace>
+              </label>
+              <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">
+                IP 地址
+                <input
+                  v-model="ipAddress"
+                  type="search"
+                  placeholder="例如 192.168"
+                  class=":uno: h-9 rounded-base border border-solid border-input bg-surface px-3 text-sm text-foreground outline-none focus:border-primary"
+                />
+              </label>
+              <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">
+                评论者
+                <input
+                  v-model="author"
+                  type="search"
+                  placeholder="昵称、用户名或邮箱"
+                  class=":uno: h-9 rounded-base border border-solid border-input bg-surface px-3 text-sm text-foreground outline-none focus:border-primary"
+                />
+              </label>
+              <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">
+                评论内容
+                <input
+                  v-model="content"
+                  type="search"
+                  placeholder="正文关键词"
+                  class=":uno: h-9 rounded-base border border-solid border-input bg-surface px-3 text-sm text-foreground outline-none focus:border-primary"
+                />
+              </label>
+              <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-foreground-secondary">
+                来源
+                <input
+                  v-model="subject"
+                  type="search"
+                  placeholder="文章或页面标识"
+                  class=":uno: h-9 rounded-base border border-solid border-input bg-surface px-3 text-sm text-foreground outline-none focus:border-primary"
+                />
+              </label>
+            </div>
           </div>
+        </template>
 
+        <VLoading v-if="loading" />
+
+        <Transition v-else-if="!items.length" appear name="fade">
+          <VEmpty
+            :title="replyQueue === 'waiting' ? '没有待回复的评论' : replyQueue === 'dismissed' ? '没有标记为无需回复的评论' : '没有匹配的评论'"
+            :message="inReplyQueue ? undefined : '可按邮箱、IP、评论者、内容和来源组合查询评论与回复。'"
+          />
+        </Transition>
+
+        <Transition v-else appear name="fade">
+          <VEntityContainer>
+            <CommentSearchListItem
+              v-for="item in items"
+              :key="`${item.targetType}-${item.name}`"
+              :item="item"
+              :reply-queue="replyQueue"
+              :can-reply="canReply"
+              :updating="Boolean(updatingReplyQueue) || fetching"
+              @reply="replyingTo = item"
+              @mark="markReplyStatus(item)"
+            />
+          </VEntityContainer>
+        </Transition>
+
+        <template #footer>
+          <VPagination
+            v-model:page="page"
+            v-model:size="pageSize"
+            page-label="页"
+            size-label="条 / 页"
+            :total-label="`共 ${total} 项数据`"
+            :total="total"
+            :size-options="[20, 30, 50, 100]"
+            @change="handlePageChange"
+          />
+        </template>
+      </VCard>
+    </div>
+
+    <CommentSearchReplyModal
+      v-if="replyingTo"
+      :item="replyingTo"
+      @close="replyingTo = undefined"
+      @replied="handleReplied"
+    />
+
+    <VModal
+      v-if="!inReplyQueue"
+      v-model:visible="emailReplacementVisible"
+      title="批量替换评论邮箱"
+      :width="520"
+      :show-close="!replacingEmail"
+      :close-on-esc="!replacingEmail"
+      @close="closeEmailReplacement"
+    >
+      <div data-comment-next-ui>
+        <p class=":uno: mb-4 text-sm leading-6 text-foreground-secondary">
+          只会替换匿名邮箱身份（包括评论和回复），不会修改 Halo 用户账号的邮箱。
+          建议先在查询条件中确认旧邮箱，再执行替换。
+        </p>
+        <FormKit type="form" :actions="false" :config="{ validationVisibility: 'submit' }">
           <FormKit
-            v-if="inReplyQueue && canSelectPosts"
-            v-model="postName"
-            type="postSelect"
-            label="筛选文章"
-            placeholder="全部文章"
-            outer-class=":uno: mb-0 mt-3 max-w-sm"
+            v-model="oldEmail"
+            type="email"
+            label="旧邮箱"
+            name="oldEmail"
+            placeholder="user@example.com"
+            validation="required|email"
           />
-
-          <div
-            v-if="advancedVisible"
-            class=":uno: mt-4 grid grid-cols-1 gap-3 border-t border-gray-200 pt-4 sm:grid-cols-2 xl:grid-cols-5"
-          >
-            <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-gray-600">
-              邮箱
-              <input
-                v-model="email"
-                type="search"
-                placeholder="例如 example.com"
-                class=":uno: h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-primary"
-              />
-            </label>
-            <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-gray-600">
-              IP 地址
-              <input
-                v-model="ipAddress"
-                type="search"
-                placeholder="例如 192.168"
-                class=":uno: h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-primary"
-              />
-            </label>
-            <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-gray-600">
-              评论者
-              <input
-                v-model="author"
-                type="search"
-                placeholder="昵称、用户名或邮箱"
-                class=":uno: h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-primary"
-              />
-            </label>
-            <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-gray-600">
-              评论内容
-              <input
-                v-model="content"
-                type="search"
-                placeholder="正文关键词"
-                class=":uno: h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-primary"
-              />
-            </label>
-            <label class=":uno: flex min-w-0 flex-col gap-1 text-xs text-gray-600">
-              来源
-              <input
-                v-model="subject"
-                type="search"
-                placeholder="文章或页面标识"
-                class=":uno: h-9 rounded border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-primary"
-              />
-            </label>
-          </div>
-        </div>
-      </template>
-
-      <VLoading v-if="loading" />
-
-      <Transition v-else-if="!items.length" appear name="fade">
-        <VEmpty
-          :title="replyQueue === 'waiting' ? '没有待回复的评论' : replyQueue === 'dismissed' ? '没有标记为无需回复的评论' : '没有匹配的评论'"
-          :message="inReplyQueue ? undefined : '可按邮箱、IP、评论者、内容和来源组合查询评论与回复。'"
-        />
-      </Transition>
-
-      <Transition v-else appear name="fade">
-        <VEntityContainer>
-          <CommentSearchListItem
-            v-for="item in items"
-            :key="`${item.targetType}-${item.name}`"
-            :item="item"
-            :reply-queue="replyQueue"
-            :can-reply="canReply"
-            :updating="Boolean(updatingReplyQueue) || fetching"
-            @reply="replyingTo = item"
-            @mark="markReplyStatus(item)"
+          <FormKit
+            v-model="newEmail"
+            type="email"
+            label="新邮箱"
+            name="newEmail"
+            placeholder="new@example.com"
+            validation="required|email"
           />
-        </VEntityContainer>
-      </Transition>
+        </FormKit>
+      </div>
 
       <template #footer>
-        <VPagination
-          v-model:page="page"
-          v-model:size="pageSize"
-          page-label="页"
-          size-label="条 / 页"
-          :total-label="`共 ${total} 项数据`"
-          :total="total"
-          :size-options="[20, 30, 50, 100]"
-          @change="handlePageChange"
-        />
+        <VSpace>
+          <VButton
+            color="secondary"
+            :disabled="replacingEmail"
+            @click="closeEmailReplacement"
+          >
+            取消
+          </VButton>
+          <VButton
+            color="primary"
+            :disabled="replacingEmail"
+            @click="submitEmailReplacement"
+          >
+            {{ replacingEmail ? '替换中' : '确认替换' }}
+          </VButton>
+        </VSpace>
       </template>
-    </VCard>
+    </VModal>
   </div>
-
-  <CommentSearchReplyModal
-    v-if="replyingTo"
-    :item="replyingTo"
-    @close="replyingTo = undefined"
-    @replied="handleReplied"
-  />
-
-  <VModal
-    v-if="!inReplyQueue"
-    v-model:visible="emailReplacementVisible"
-    title="批量替换评论邮箱"
-    :width="520"
-    :closable="!replacingEmail"
-    @close="closeEmailReplacement"
-  >
-    <p class=":uno: mb-4 text-sm leading-6 text-gray-600">
-      只会替换匿名邮箱身份（包括评论和回复），不会修改 Halo 用户账号的邮箱。
-      建议先在查询条件中确认旧邮箱，再执行替换。
-    </p>
-    <FormKit type="form" :actions="false" :config="{ validationVisibility: 'submit' }">
-      <FormKit
-        v-model="oldEmail"
-        type="email"
-        label="旧邮箱"
-        name="oldEmail"
-        placeholder="user@example.com"
-        validation="required|email"
-      />
-      <FormKit
-        v-model="newEmail"
-        type="email"
-        label="新邮箱"
-        name="newEmail"
-        placeholder="new@example.com"
-        validation="required|email"
-      />
-    </FormKit>
-
-    <template #footer>
-      <VSpace>
-        <VButton
-          type="secondary"
-          :disabled="replacingEmail"
-          @click="closeEmailReplacement"
-        >
-          取消
-        </VButton>
-        <VButton
-          type="primary"
-          :disabled="replacingEmail"
-          @click="submitEmailReplacement"
-        >
-          {{ replacingEmail ? '替换中' : '确认替换' }}
-        </VButton>
-      </VSpace>
-    </template>
-  </VModal>
 </template>

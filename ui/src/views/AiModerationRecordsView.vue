@@ -14,9 +14,9 @@ import {
 import { utils } from '@halo-dev/ui-shared';
 import { computed, onMounted, ref, watch } from 'vue';
 import {
-  approveAiModerationRecord,
   type AiModerationRecord,
   type AiModerationTarget,
+  approveAiModerationRecord,
   listAiModerationRecords,
 } from '../api/ai-moderation-records';
 import AiModerationRecordListItem from '../components/AiModerationRecordListItem.vue';
@@ -116,7 +116,8 @@ function recordKey(record: AiModerationRecord) {
 function approveRecord(record: AiModerationRecord) {
   Dialog.warning({
     title: '复核通过',
-    description: '通过后会将这条评论或回复标记为已审核，并清除对应的 AI 拦截记录。',
+    description:
+      '通过后会将这条评论或回复标记为已审核，并清除对应的 AI 拦截记录。',
     confirmText: '通过',
     cancelText: '取消',
     onConfirm: async () => {
@@ -137,77 +138,79 @@ function approveRecord(record: AiModerationRecord) {
 </script>
 
 <template>
-  <VPageHeader title="AI 拦截记录" />
+  <div data-comment-next-ui>
+    <VPageHeader title="AI 拦截记录" />
 
-  <div class=":uno: m-0 md:m-4">
-    <VCard :body-class="[':uno: !p-0']">
-      <template #header>
-        <div class=":uno: block w-full bg-gray-50 px-4 py-3">
-          <div
-            class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
-          >
-            <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
-              <SearchInput
-                v-model="keyword"
-                placeholder="搜索内容、原因、分类"
-              />
-            </div>
-
-            <VSpace spacing="lg" class=":uno: flex-wrap">
-              <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
-              <FilterDropdown v-model="target" label="类型" :items="targetOptions" />
-              <FilterDropdown v-model="status" label="状态" :items="statusOptions" />
-              <div class=":uno: flex flex-row gap-2">
-                <div
-                  v-tooltip="'刷新'"
-                  class=":uno: group cursor-pointer rounded p-1 hover:bg-gray-200"
-                  @click="loadRecords()"
-                >
-                  <IconRefreshLine
-                    :class="{ ':uno: animate-spin text-gray-900': fetching }"
-                    class=":uno: h-4 w-4 text-gray-600 group-hover:text-gray-900"
-                  />
-                </div>
+    <div class=":uno: m-0 md:m-4">
+      <VCard :body-class="[':uno: !p-0']">
+        <template #header>
+          <div class=":uno: block w-full bg-surface-subtle px-4 py-3">
+            <div
+              class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
+            >
+              <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
+                <SearchInput
+                  v-model="keyword"
+                  placeholder="搜索内容、原因、分类"
+                />
               </div>
-            </VSpace>
+
+              <VSpace spacing="lg" class=":uno: flex-wrap">
+                <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
+                <FilterDropdown v-model="target" label="类型" :items="targetOptions" />
+                <FilterDropdown v-model="status" label="状态" :items="statusOptions" />
+                <div class=":uno: flex flex-row gap-2">
+                  <div
+                    v-tooltip="'刷新'"
+                    class=":uno: group cursor-pointer rounded-base p-1 hover:bg-surface-hover"
+                    @click="loadRecords()"
+                  >
+                    <IconRefreshLine
+                      :class="{ ':uno: animate-spin text-foreground': fetching }"
+                      class=":uno: h-4 w-4 text-foreground-secondary group-hover:text-foreground"
+                    />
+                  </div>
+                </div>
+              </VSpace>
+            </div>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <VLoading v-if="loading" />
+        <VLoading v-if="loading" />
 
-      <Transition v-else-if="!records.length" appear name="fade">
-        <VEmpty
-          title="暂无 AI 拦截记录"
-          message="开启 AI 自动审核后，命中的评论和回复会出现在这里。"
-        />
-      </Transition>
-
-      <Transition v-else appear name="fade">
-        <VEntityContainer>
-          <AiModerationRecordListItem
-            v-for="record in records"
-            :key="recordKey(record)"
-            :record="record"
-            :can-manage="canManage"
-            :approving="approvingRecordKey === recordKey(record)"
-            @approve="approveRecord"
+        <Transition v-else-if="!records.length" appear name="fade">
+          <VEmpty
+            title="暂无 AI 拦截记录"
+            message="开启 AI 自动审核后，命中的评论和回复会出现在这里。"
           />
-        </VEntityContainer>
-      </Transition>
+        </Transition>
 
-      <template #footer>
-        <VPagination
-          v-model:page="page"
-          v-model:size="pageSize"
-          page-label="页"
-          size-label="条 / 页"
-          :total-label="`共 ${total} 项数据`"
-          :total="total"
-          :size-options="[20, 30, 50, 100]"
-          @change="handlePageChange"
-        />
-      </template>
-    </VCard>
+        <Transition v-else appear name="fade">
+          <VEntityContainer>
+            <AiModerationRecordListItem
+              v-for="record in records"
+              :key="recordKey(record)"
+              :record="record"
+              :can-manage="canManage"
+              :approving="approvingRecordKey === recordKey(record)"
+              @approve="approveRecord"
+            />
+          </VEntityContainer>
+        </Transition>
+
+        <template #footer>
+          <VPagination
+            v-model:page="page"
+            v-model:size="pageSize"
+            page-label="页"
+            size-label="条 / 页"
+            :total-label="`共 ${total} 项数据`"
+            :total="total"
+            :size-options="[20, 30, 50, 100]"
+            @change="handlePageChange"
+          />
+        </template>
+      </VCard>
+    </div>
   </div>
 </template>

@@ -98,7 +98,7 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
             <ConsoleCommentContent :content="content" />
 
             <div
-              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500"
+              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground-muted"
             >
               <span class=":uno: max-w-42 truncate">评论者：{{ authorName }}</span>
               <a
@@ -107,14 +107,14 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
                 :href="sourceLink"
                 target="_blank"
                 rel="noopener noreferrer"
-                class=":uno: max-w-64 truncate text-gray-600 hover:text-gray-900 hover:underline"
+                class=":uno: max-w-64 truncate text-foreground-secondary hover:text-foreground hover:underline"
               >
                 {{ sourceText }}
               </a>
               <span v-else v-tooltip="sourceText" class=":uno: max-w-64 truncate">
                 {{ sourceText }}
               </span>
-              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-gray-400">
+              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-foreground-subtle">
                 对象信息
               </span>
             </div>
@@ -126,17 +126,17 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
     <template #end>
       <VEntityField title="类型" width="6rem">
         <template #description>
-          <VStatusDot :state="targetState" :text="targetText" />
+          <VStatusDot :color="targetState" :text="targetText" />
         </template>
       </VEntityField>
       <VEntityField title="状态" width="6rem">
         <template #description>
-          <VStatusDot :state="statusState" :text="statusText" />
+          <VStatusDot :color="statusState" :text="statusText" />
         </template>
       </VEntityField>
       <VEntityField title="排序" width="7rem">
         <template #description>
-          <span class=":uno: text-xs text-gray-500">
+          <span class=":uno: text-xs text-foreground-muted">
             {{ item.top ? `置顶 · ${item.priority ?? 0}` : `普通 · ${item.priority ?? 0}` }}
           </span>
         </template>
@@ -145,7 +145,7 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
         <template #description>
           <span
             v-tooltip="`创建时间：${creationTimeText}`"
-            class=":uno: truncate text-xs tabular-nums text-gray-500"
+            class=":uno: truncate text-xs tabular-nums text-foreground-muted"
           >
             {{ featuredAtText }}
           </span>
@@ -153,7 +153,7 @@ const canCancelTop = computed(() => props.canManage && Boolean(props.item.top));
       </VEntityField>
       <VEntityField v-if="canManage" title="操作" width="7rem">
         <template #description>
-          <VButton size="sm" type="secondary" @click="emit('unfeature', item)">
+          <VButton size="sm" color="secondary" @click="emit('unfeature', item)">
             取消精选
           </VButton>
         </template>

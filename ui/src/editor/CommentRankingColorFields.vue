@@ -51,75 +51,77 @@ function changeColor(key: keyof RankingColors, event: Event) {
 </template>
 
 <style scoped>
-.ranking-colors {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-label {
-  display: grid;
-  grid-template-columns: 1.8rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.4rem;
-}
-
-label span {
-  grid-column: 1 / -1;
-}
-
-input[type='color'] {
-  width: 1.8rem;
-  height: 1.8rem;
-  border: 1px solid #dbe3eb;
-  border-radius: 6px;
-  padding: 0.15rem;
-  background: #fff;
-  cursor: pointer;
-}
-
-input[type='text'] {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #dbe3eb;
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-}
-
-.ranking-colors__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.9rem 0 1rem;
-  color: #64748b;
-  font-size: 0.7rem;
-}
-
-button {
-  border: 0;
-  padding: 0.2rem 0;
-  background: transparent;
-  color: #475569;
-  cursor: pointer;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2rem;
-}
-
-input:focus-visible,
-button:focus-visible {
-  outline: 2px solid #64748b;
-  outline-offset: 2px;
-}
-
-@media (max-width: 640px) {
+@layer halo-plugins.PluginCommentNext {
   .ranking-colors {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  label {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  label span {
+    grid-column: 1 / -1;
+  }
+
+  input[type='color'] {
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0.15rem;
+    background: var(--ui-color-surface);
+    cursor: pointer;
+  }
+
+  input[type='text'] {
+    min-width: 0;
+    width: 100%;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0.45rem 0.6rem;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground);
+    font: inherit;
+  }
+
+  .ranking-colors__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.9rem 0 1rem;
+    color: var(--ui-color-foreground-muted);
+    font-size: 0.7rem;
+  }
+
+  button {
+    border: 0;
+    padding: 0.2rem 0;
+    background: transparent;
+    color: var(--ui-color-foreground-secondary);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+  }
+
+  input:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--ui-color-ring);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    .ranking-colors {
+      grid-template-columns: 1fr;
+    }
   }
 }
 </style>

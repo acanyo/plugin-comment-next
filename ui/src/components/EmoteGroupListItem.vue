@@ -92,27 +92,27 @@ function padDateValue(value: number): string {
     <template #start>
       <VEntityField :title="group.spec.displayName || '未命名表情'" width="16rem">
         <template #description>
-          <div class=":uno: flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
+          <div class=":uno: flex min-w-0 items-center gap-1.5 text-xs text-foreground-muted">
             <span>{{ sourceText(group.spec.sourceType) }}</span>
-            <span class=":uno: text-gray-300">·</span>
+            <span class=":uno: text-foreground-subtle">·</span>
             <span>{{ typeText(group.spec.type) }}</span>
-            <span class=":uno: text-gray-300">·</span>
+            <span class=":uno: text-foreground-subtle">·</span>
             <span class=":uno: tabular-nums">{{ group.spec.items.length }} 个</span>
             <template v-if="localizationSummary.status === 'LOCALIZED'">
-              <span class=":uno: text-gray-300">·</span>
-              <span class=":uno: rounded bg-green-50 px-1.5 py-0.5 text-[11px] font-medium text-green-700">
+              <span class=":uno: text-foreground-subtle">·</span>
+              <span class=":uno: rounded-base bg-success-soft px-1.5 py-0.5 text-[11px] font-medium text-success-strong">
                 已本地化
               </span>
             </template>
             <template v-else-if="localizationSummary.status === 'PARTIAL'">
-              <span class=":uno: text-gray-300">·</span>
-              <span class=":uno: rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">
+              <span class=":uno: text-foreground-subtle">·</span>
+              <span class=":uno: rounded-base bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning-strong">
                 {{ localizationSummary.externalImages }} 个外链
               </span>
             </template>
             <template v-else-if="localizationSummary.status === 'EXTERNAL'">
-              <span class=":uno: text-gray-300">·</span>
-              <span class=":uno: rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">
+              <span class=":uno: text-foreground-subtle">·</span>
+              <span class=":uno: rounded-base bg-surface-muted px-1.5 py-0.5 text-[11px] text-foreground-secondary">
                 外链
               </span>
             </template>
@@ -130,8 +130,8 @@ function padDateValue(value: number): string {
               :key="`${item.icon}-${index}`"
               :class="
                 group.spec.type === 'image'
-                  ? ':uno: inline-flex h-7 min-w-7 items-center justify-center overflow-hidden rounded-md bg-gray-100 px-1 text-xs font-semibold text-gray-700'
-                  : ':uno: inline-flex h-7 items-center justify-center overflow-hidden rounded-md bg-gray-100 px-2 text-xs font-medium text-gray-700'
+                  ? ':uno: inline-flex h-7 min-w-7 items-center justify-center overflow-hidden rounded-md bg-surface-muted px-1 text-xs font-semibold text-foreground-secondary'
+                  : ':uno: inline-flex h-7 items-center justify-center overflow-hidden rounded-md bg-surface-muted px-2 text-xs font-medium text-foreground-secondary'
               "
             >
               <img
@@ -152,14 +152,14 @@ function padDateValue(value: number): string {
         <template #description>
           <VStatusDot
             :animate="isDeleting"
-            :state="isDeleting ? 'warning' : group.spec.enabled ? 'success' : 'warning'"
+            :color="isDeleting ? 'warning' : group.spec.enabled ? 'success' : 'warning'"
             :text="isDeleting ? '删除中' : group.spec.enabled ? '已启用' : '已停用'"
           />
         </template>
       </VEntityField>
       <VEntityField width="5.5rem">
         <template #description>
-          <span class=":uno: truncate text-xs tabular-nums text-gray-500">
+          <span class=":uno: truncate text-xs tabular-nums text-foreground-muted">
             {{ createdAtText }}
           </span>
         </template>

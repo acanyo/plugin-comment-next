@@ -1,6 +1,10 @@
 import type { ReportRecord } from '../api/report-records';
 
-export type ReportRecordStatusState = 'default' | 'success' | 'warning' | 'error';
+export type ReportRecordStatusState =
+  | 'default'
+  | 'success'
+  | 'warning'
+  | 'danger';
 
 const reasonLabels: Record<string, string> = {
   SPAM: '垃圾灌水',
@@ -28,7 +32,9 @@ export function getReportTargetText(record: ReportRecord) {
   return record.targetType === 'reply' ? '回复' : '评论';
 }
 
-export function getReportTargetState(record: ReportRecord): ReportRecordStatusState {
+export function getReportTargetState(
+  record: ReportRecord
+): ReportRecordStatusState {
   return record.targetType === 'reply' ? 'default' : 'success';
 }
 

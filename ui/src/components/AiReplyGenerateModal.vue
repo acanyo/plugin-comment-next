@@ -159,8 +159,8 @@ function handleModalClosed() {
     :width="720"
     @close="handleModalClosed"
   >
-    <div class=":uno: flex flex-col gap-5">
-      <div class=":uno: rounded border border-solid border-gray-200 bg-gray-50 px-3 py-2 text-xs leading-5 text-gray-600">
+    <div data-comment-next-ui class=":uno: flex flex-col gap-5">
+      <div class=":uno: rounded-base border border-solid border-border bg-surface-subtle px-3 py-2 text-xs leading-5 text-foreground-secondary">
         {{ targetLabel || "为当前评论生成 AI 回复候选" }}
       </div>
 
@@ -168,11 +168,11 @@ function handleModalClosed() {
         <label
           v-for="option in styleOptions"
           :key="option.value"
-          class=":uno: cursor-pointer rounded border border-solid p-3 transition hover:border-gray-300"
+          class=":uno: cursor-pointer rounded-base border border-solid p-3 transition hover:border-border-strong"
           :class="
             style === option.value
-              ? ':uno: border-primary bg-primary/5'
-              : ':uno: border-gray-200 bg-white'
+              ? ':uno: border-primary bg-primary-soft'
+              : ':uno: border-border bg-surface'
           "
         >
           <div class=":uno: flex items-start gap-2">
@@ -184,8 +184,8 @@ function handleModalClosed() {
               :disabled="generating || publishing"
             />
             <div class=":uno: min-w-0">
-              <div class=":uno: text-sm font-medium text-gray-900">{{ option.label }}</div>
-              <div class=":uno: mt-1 text-xs leading-5 text-gray-500">
+              <div class=":uno: text-sm font-medium text-foreground">{{ option.label }}</div>
+              <div class=":uno: mt-1 text-xs leading-5 text-foreground-muted">
                 {{ option.description }}
               </div>
             </div>
@@ -194,11 +194,11 @@ function handleModalClosed() {
       </div>
 
       <div class=":uno: flex flex-wrap items-center justify-between gap-3">
-        <label class=":uno: flex items-center gap-2 text-sm text-gray-700">
+        <label class=":uno: flex items-center gap-2 text-sm text-foreground-secondary">
           候选数量
           <select
             v-model.number="candidateCount"
-            class=":uno: rounded border border-solid border-gray-300 bg-white px-2 py-1 text-sm"
+            class=":uno: rounded-base border border-solid border-input bg-surface px-2 py-1 text-sm text-foreground"
             :disabled="generating || publishing"
           >
             <option :value="3">3 条</option>
@@ -206,7 +206,7 @@ function handleModalClosed() {
             <option :value="5">5 条</option>
           </select>
         </label>
-        <VButton type="secondary" :loading="generating" @click="generateCandidates">
+        <VButton color="secondary" :loading="generating" @click="generateCandidates">
           {{ record ? "重新生成" : "生成候选" }}
         </VButton>
       </div>
@@ -218,26 +218,26 @@ function handleModalClosed() {
           v-for="candidate in candidates"
           :key="candidate.index"
           type="button"
-          class=":uno: w-full cursor-pointer rounded border border-solid bg-white p-3 text-left transition hover:border-gray-300"
+          class=":uno: w-full cursor-pointer rounded-base border border-solid bg-surface p-3 text-left transition hover:border-border-strong"
           :class="
             selectedIndex === candidate.index
               ? ':uno: border-primary ring-1 ring-primary'
-              : ':uno: border-gray-200'
+              : ':uno: border-border'
           "
           @click="selectedIndex = candidate.index"
         >
           <div class=":uno: mb-2 flex items-center justify-between gap-3">
-            <span class=":uno: text-xs font-medium text-gray-500">
+            <span class=":uno: text-xs font-medium text-foreground-muted">
               候选 {{ candidate.index }}
             </span>
             <span
               v-if="selectedIndex === candidate.index"
-              class=":uno: text-xs font-medium text-primary"
+              class=":uno: text-xs font-medium text-primary-strong"
             >
               当前选中
             </span>
           </div>
-          <p class=":uno: m-0 whitespace-pre-wrap text-sm leading-6 text-gray-900">
+          <p class=":uno: m-0 whitespace-pre-wrap text-sm leading-6 text-foreground">
             {{ candidate.content }}
           </p>
         </button>
@@ -246,11 +246,11 @@ function handleModalClosed() {
 
     <template #footer>
       <VSpace>
-        <VButton type="secondary" :disabled="publishing" @click="requestClose">
+        <VButton color="secondary" :disabled="publishing" @click="requestClose">
           取消
         </VButton>
         <VButton
-          type="primary"
+          color="primary"
           :disabled="!canPublish || generating"
           :loading="publishing"
           @click="publishSelected"

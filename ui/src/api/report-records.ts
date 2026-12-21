@@ -62,9 +62,10 @@ export async function listReportRecords(
         page: options.page ?? 1,
         size: options.size ?? 20,
         target: options.target ?? 'all',
-        reason: options.reason && options.reason !== 'all'
-          ? options.reason
-          : undefined,
+        reason:
+          options.reason && options.reason !== 'all'
+            ? options.reason
+            : undefined,
         keyword: options.keyword || undefined,
       },
     }

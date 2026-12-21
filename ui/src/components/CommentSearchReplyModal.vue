@@ -50,11 +50,12 @@ async function submit() {
     v-model:visible="visible"
     :title="`回复 ${item.authorName}`"
     :width="620"
-    :closable="!submitting"
+    :show-close="!submitting"
+    :close-on-esc="!submitting"
     @close="emit('close')"
   >
-    <div class=":uno: flex flex-col gap-3">
-      <div class=":uno: max-h-32 overflow-auto rounded bg-gray-50 p-3 text-sm">
+    <div data-comment-next-ui class=":uno: flex flex-col gap-3">
+      <div class=":uno: max-h-32 overflow-auto rounded-base border border-solid border-border bg-surface-subtle p-3 text-sm">
         <ConsoleCommentContent :content="item.content || '无内容'" />
       </div>
       <ConsoleCommentEditor auto-focus :allow-images="false" @update="updateEditor" />
@@ -62,9 +63,9 @@ async function submit() {
 
     <template #footer>
       <VSpace>
-        <VButton :disabled="submitting" @click="emit('close')">取消</VButton>
+        <VButton color="secondary" :disabled="submitting" @click="emit('close')">取消</VButton>
         <VButton
-          type="primary"
+          color="primary"
           :loading="submitting"
           :disabled="submitting || !characterCount"
           @click="submit"

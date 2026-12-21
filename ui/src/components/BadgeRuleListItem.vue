@@ -87,7 +87,7 @@ function handleRemove() {
     <template #start>
       <VEntityField :title="rule.spec.label || '未命名徽章'" width="22rem">
         <template #description>
-          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-gray-500">
+          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-foreground-muted">
             <span class=":uno: max-w-80 truncate">{{ rule.metadata.name }}</span>
             <span v-if="rule.spec.title" class=":uno: max-w-80 truncate">
               {{ rule.spec.title }}
@@ -106,7 +106,7 @@ function handleRemove() {
       <VEntityField width="10rem">
         <template #description>
           <div
-            class="comment-next-console-badge-preview :uno: inline-flex min-w-0 max-w-40 items-center gap-[0.35rem] rounded-full border border-solid [border-color:color-mix(in_srgb,var(--comment-next-console-badge-color),white_68%)] [background:color-mix(in_srgb,var(--comment-next-console-badge-color),white_90%)] px-2 py-1 text-xs text-[var(--comment-next-console-badge-color)] font-bold"
+            class="comment-next-console-badge-preview :uno: inline-flex min-w-0 max-w-40 items-center gap-[0.35rem] rounded-full border border-solid [border-color:color-mix(in_oklab,var(--comment-next-console-badge-color)_32%,transparent)] [background:color-mix(in_oklab,var(--comment-next-console-badge-color)_12%,transparent)] px-2 py-1 text-xs text-[var(--comment-next-console-badge-color)] font-bold"
             :style="previewStyle"
           >
             <BadgeIcon
@@ -125,14 +125,14 @@ function handleRemove() {
         <template #description>
           <VStatusDot
             :animate="isDeleting"
-            :state="isDeleting ? 'warning' : rule.spec.enabled ? 'success' : 'warning'"
+            :color="isDeleting ? 'warning' : rule.spec.enabled ? 'success' : 'warning'"
             :text="isDeleting ? '删除中' : rule.spec.enabled ? '已启用' : '已停用'"
           />
         </template>
       </VEntityField>
       <VEntityField width="8rem">
         <template #description>
-          <span class=":uno: truncate text-xs tabular-nums text-gray-500">
+          <span class=":uno: truncate text-xs tabular-nums text-foreground-muted">
             {{ createdAtText }}
           </span>
         </template>

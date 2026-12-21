@@ -77,7 +77,7 @@ const objectTooltip = computed(() =>
             <ConsoleCommentContent :content="item.content || '无内容'" />
 
             <div
-              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500"
+              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground-muted"
             >
               <span class=":uno: max-w-42 truncate">
                 评论者：{{ item.authorName || '匿名用户' }}
@@ -88,7 +88,7 @@ const objectTooltip = computed(() =>
               <span v-tooltip="item.ipAddress || '未记录'" class=":uno: max-w-44 truncate">
                 IP：{{ item.ipAddress || '未记录' }}
               </span>
-              <span v-tooltip="objectTooltip" class=":uno: cursor-help text-gray-400">
+              <span v-tooltip="objectTooltip" class=":uno: cursor-help text-foreground-subtle">
                 对象信息
               </span>
             </div>
@@ -100,24 +100,24 @@ const objectTooltip = computed(() =>
     <template #end>
       <VEntityField title="类型" width="6rem">
         <template #description>
-          <VStatusDot :state="targetState" :text="targetText" />
+          <VStatusDot :color="targetState" :text="targetText" />
         </template>
       </VEntityField>
       <VEntityField title="状态" width="6rem">
         <template #description>
-          <VStatusDot :state="statusState" :text="statusText" />
+          <VStatusDot :color="statusState" :text="statusText" />
         </template>
       </VEntityField>
       <VEntityField :title="replyQueue === 'waiting' ? '等待时长' : '创建时间'" width="10rem">
         <template #description>
-          <span v-tooltip="creationTimeText" class=":uno: truncate text-xs tabular-nums text-gray-500">
+          <span v-tooltip="creationTimeText" class=":uno: truncate text-xs tabular-nums text-foreground-muted">
             {{ replyQueue === 'waiting' ? waitingTimeText : creationTimeText }}
           </span>
         </template>
       </VEntityField>
       <VEntityField v-if="replyQueue === 'waiting' && canReply" title="操作" width="5rem">
         <template #description>
-          <VButton size="sm" type="secondary" :disabled="updating" @click="emit('reply')">
+          <VButton size="sm" color="secondary" :disabled="updating" @click="emit('reply')">
             回复
           </VButton>
         </template>

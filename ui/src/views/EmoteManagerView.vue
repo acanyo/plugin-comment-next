@@ -1006,505 +1006,507 @@ async function saveEmoteGroupOrder(sortedGroups: EmoteGroup[]) {
 </script>
 
 <template>
-  <VPageHeader title="评论表情管理">
-    <template #actions>
-      <VSpace v-if="canManage">
-        <VButton type="secondary" :loading="sortLoading" @click="openSortModal">
-          手动排序
-        </VButton>
-        <VButton type="secondary" :loading="lottieSyncing" @click="syncLottieGroups">
-          同步 Lottie
-        </VButton>
-        <VButton type="secondary" @click="openCustomImport">
-          导入 JSON
-        </VButton>
-        <VButton type="primary" @click="openDefaultSource">
-          在线表情源
-        </VButton>
-      </VSpace>
-    </template>
-  </VPageHeader>
+  <div data-comment-next-ui>
+    <VPageHeader title="评论表情管理">
+      <template #actions>
+        <VSpace v-if="canManage">
+          <VButton color="secondary" :loading="sortLoading" @click="openSortModal">
+            手动排序
+          </VButton>
+          <VButton color="secondary" :loading="lottieSyncing" @click="syncLottieGroups">
+            同步 Lottie
+          </VButton>
+          <VButton color="secondary" @click="openCustomImport">
+            导入 JSON
+          </VButton>
+          <VButton color="primary" @click="openDefaultSource">
+            在线表情源
+          </VButton>
+        </VSpace>
+      </template>
+    </VPageHeader>
 
-  <div class=":uno: m-0 md:m-4">
-    <VCard :body-class="[':uno: !p-0']">
-      <template #header>
-        <div class=":uno: block w-full bg-gray-50 px-4 py-3">
-          <div class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center">
-            <div
-              v-if="canManage"
-              class=":uno: hidden items-center sm:flex"
-            >
-              <input
-                :checked="checkAll"
-                :disabled="!visibleSelectableGroupNames.length"
-                type="checkbox"
-                @change="handleCheckAllChange"
-              />
-            </div>
+    <div class=":uno: m-0 md:m-4">
+      <VCard :body-class="[':uno: !p-0']">
+        <template #header>
+          <div class=":uno: block w-full bg-surface-subtle px-4 py-3">
+            <div class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center">
+              <div
+                v-if="canManage"
+                class=":uno: hidden items-center sm:flex"
+              >
+                <input
+                  :checked="checkAll"
+                  :disabled="!visibleSelectableGroupNames.length"
+                  type="checkbox"
+                  @change="handleCheckAllChange"
+                />
+              </div>
 
-            <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
-              <SearchInput
-                v-if="!selectedGroupNames.length"
-                v-model="keyword"
-                placeholder="搜索表情分类"
-              />
-              <VSpace v-else>
-                <span class=":uno: text-sm text-gray-500">
-                  已选择 {{ selectedGroupNames.length }} 项
+              <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
+                <SearchInput
+                  v-if="!selectedGroupNames.length"
+                  v-model="keyword"
+                  placeholder="搜索表情分类"
+                />
+                <VSpace v-else>
+                  <span class=":uno: text-sm text-foreground-muted">
+                    已选择 {{ selectedGroupNames.length }} 项
+                  </span>
+                  <VButton
+                    color="secondary"
+                    size="sm"
+                    @click="updateSelectedGroupsEnabled(true)"
+                  >
+                    启用
+                  </VButton>
+                  <VButton
+                    color="secondary"
+                    size="sm"
+                    @click="updateSelectedGroupsEnabled(false)"
+                  >
+                    停用
+                  </VButton>
+                  <VButton
+                    v-if="selectedLocalizableGroups.length"
+                    color="secondary"
+                    size="sm"
+                    :disabled="localizationRunning"
+                    @click="openLocalizeModal(selectedLocalizableGroups)"
+                  >
+                    本地化到附件库
+                  </VButton>
+                  <VButton color="danger" size="sm" @click="removeSelectedGroups">
+                    删除
+                  </VButton>
+                </VSpace>
+              </div>
+
+              <VSpace spacing="lg" class=":uno: flex-wrap">
+                <span class=":uno: text-sm text-foreground-muted">
+                  共 {{ total }} 个分类
                 </span>
                 <VButton
-                  type="secondary"
+                  v-if="canManage && total > 0"
                   size="sm"
-                  @click="updateSelectedGroupsEnabled(true)"
-                >
-                  启用
-                </VButton>
-                <VButton
-                  type="secondary"
-                  size="sm"
-                  @click="updateSelectedGroupsEnabled(false)"
-                >
-                  停用
-                </VButton>
-                <VButton
-                  v-if="selectedLocalizableGroups.length"
-                  type="secondary"
-                  size="sm"
+                  color="default"
+                  :loading="scanningExternalGroups"
                   :disabled="localizationRunning"
-                  @click="openLocalizeModal(selectedLocalizableGroups)"
+                  @click="openLocalizeAllExternalModal"
                 >
-                  本地化到附件库
+                  本地化外链
                 </VButton>
-                <VButton type="danger" size="sm" @click="removeSelectedGroups">
-                  删除
-                </VButton>
+                <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
+                <FilterDropdown v-model="filter" label="类型" :items="filterItems" />
+                <div class=":uno: flex flex-row gap-2">
+                  <div
+                    v-tooltip="'刷新'"
+                    class=":uno: group cursor-pointer rounded-base p-1 hover:bg-surface-hover"
+                    @click="loadGroups()"
+                  >
+                    <IconRefreshLine
+                      :class="{ ':uno: animate-spin text-foreground': fetching }"
+                      class=":uno: h-4 w-4 text-foreground-secondary group-hover:text-foreground"
+                    />
+                  </div>
+                </div>
               </VSpace>
             </div>
+          </div>
+        </template>
 
-            <VSpace spacing="lg" class=":uno: flex-wrap">
-              <span class=":uno: text-sm text-gray-500">
-                共 {{ total }} 个分类
-              </span>
-              <VButton
-                v-if="canManage && total > 0"
-                size="sm"
-                type="default"
-                :loading="scanningExternalGroups"
-                :disabled="localizationRunning"
-                @click="openLocalizeAllExternalModal"
+        <EmoteLocalizationProgressBanner
+          v-if="showLocalizationBanner && localizationProgress"
+          :progress="localizationProgress"
+          :cancelling="localizationCancelling"
+          :can-manage="canManage"
+          @cancel="handleCancelLocalization"
+          @dismiss="dismissLocalizationBanner"
+          @retry-failed="handleRetryFailedGroups"
+        />
+
+        <VLoading v-if="loading" />
+
+        <Transition v-else-if="!groups.length" appear name="fade">
+          <VEmpty
+            title="暂无表情分类"
+            message="可以从在线表情源选择分类导入，也可以粘贴 OwO JSON 导入自定义表情。"
+          >
+            <template #actions>
+              <VSpace v-if="canManage">
+                <VButton color="secondary" :loading="lottieSyncing" @click="syncLottieGroups">
+                  同步 Lottie
+                </VButton>
+                <VButton color="secondary" @click="openCustomImport">导入 JSON</VButton>
+                <VButton color="primary" @click="openDefaultSource">在线表情源</VButton>
+              </VSpace>
+            </template>
+          </VEmpty>
+        </Transition>
+
+        <Transition v-else appear name="fade">
+          <VEntityContainer>
+            <EmoteGroupListItem
+              v-for="group in groups"
+              :key="group.metadata.name"
+              :group="group"
+              :can-manage="canManage"
+              :is-selected="selectedGroupNames.includes(group.metadata.name)"
+              :site-origin="localizationSiteOrigin"
+              :localization-running="localizationRunning"
+              @toggle="toggleGroup"
+              @localize="openLocalizeModal([$event])"
+              @remove="removeGroup"
+            >
+              <template #checkbox>
+                <input
+                  v-model="selectedGroupNames"
+                  :value="group.metadata.name"
+                  :disabled="isDeletingResource(group)"
+                  name="comment-next-emote-group-checkbox"
+                  type="checkbox"
+                />
+              </template>
+            </EmoteGroupListItem>
+          </VEntityContainer>
+        </Transition>
+
+        <template #footer>
+          <VPagination
+            v-model:page="page"
+            v-model:size="pageSize"
+            page-label="页"
+            size-label="条 / 页"
+            :total-label="`共 ${total} 项数据`"
+            :total="total"
+            :size-options="[20, 30, 50, 100]"
+            @change="handlePageChange"
+          />
+        </template>
+      </VCard>
+    </div>
+
+    <VModal
+      v-model:visible="defaultSourceVisible"
+      title="在线表情源"
+      :width="820"
+    >
+      <div data-comment-next-ui class=":uno: space-y-4">
+        <div class=":uno: rounded-lg border border-solid border-border bg-surface-subtle p-3">
+          <div class=":uno: flex flex-wrap items-center justify-between gap-2">
+            <label class=":uno: text-xs font-medium text-foreground-secondary">
+              表情源地址
+            </label>
+            <div class=":uno: flex flex-wrap items-center gap-1.5">
+              <button
+                v-for="preset in EMOTE_SOURCE_PRESETS"
+                :key="preset.id"
+                type="button"
+                :title="preset.description"
+                :disabled="defaultSourceLoading"
+                class=":uno: cursor-pointer rounded-full border border-solid px-2.5 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
+                :class="
+                  normalizedDefaultSourceUrl === preset.url
+                    ? ':uno: border-primary bg-primary-soft font-medium text-primary-strong'
+                    : ':uno: border-border bg-surface text-foreground-secondary hover:border-primary/40 hover:text-primary-strong'
+                "
+                @click="selectPresetSourceUrl(preset.url)"
               >
-                本地化外链
-              </VButton>
-              <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
-              <FilterDropdown v-model="filter" label="类型" :items="filterItems" />
-              <div class=":uno: flex flex-row gap-2">
-                <div
-                  v-tooltip="'刷新'"
-                  class=":uno: group cursor-pointer rounded p-1 hover:bg-gray-200"
-                  @click="loadGroups()"
-                >
-                  <IconRefreshLine
-                    :class="{ ':uno: animate-spin text-gray-900': fetching }"
-                    class=":uno: h-4 w-4 text-gray-600 group-hover:text-gray-900"
-                  />
-                </div>
-              </div>
-            </VSpace>
+                {{ preset.label }}
+              </button>
+            </div>
+          </div>
+          <div class=":uno: mt-2 flex items-center gap-2">
+            <input
+              v-model="defaultSourceUrl"
+              class=":uno: min-w-0 flex-1 rounded-lg border border-solid border-input bg-surface px-3 py-1.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary-soft"
+              placeholder="https://owo.twouu.com/OwO.min.json"
+              type="url"
+            />
+            <VButton
+              color="default"
+              size="sm"
+              class=":uno: shrink-0"
+              :loading="defaultSourceLoading"
+              @click="loadDefaultSource"
+            >
+              加载
+            </VButton>
+          </div>
+          <div class=":uno: mt-2 text-xs leading-5 text-foreground-muted">
+            支持 OwO JSON 格式；默认优先使用 EdgeOne Pages 国内源，也可一键切换官方 GitHub 源或填入自己的 CDN / 站内文件地址。
           </div>
         </div>
-      </template>
 
-      <EmoteLocalizationProgressBanner
-        v-if="showLocalizationBanner && localizationProgress"
-        :progress="localizationProgress"
-        :cancelling="localizationCancelling"
-        :can-manage="canManage"
-        @cancel="handleCancelLocalization"
-        @dismiss="dismissLocalizationBanner"
-        @retry-failed="handleRetryFailedGroups"
-      />
-
-      <VLoading v-if="loading" />
-
-      <Transition v-else-if="!groups.length" appear name="fade">
-        <VEmpty
-          title="暂无表情分类"
-          message="可以从在线表情源选择分类导入，也可以粘贴 OwO JSON 导入自定义表情。"
-        >
-          <template #actions>
-            <VSpace v-if="canManage">
-              <VButton type="secondary" :loading="lottieSyncing" @click="syncLottieGroups">
-                同步 Lottie
-              </VButton>
-              <VButton type="secondary" @click="openCustomImport">导入 JSON</VButton>
-              <VButton type="primary" @click="openDefaultSource">在线表情源</VButton>
-            </VSpace>
-          </template>
-        </VEmpty>
-      </Transition>
-
-      <Transition v-else appear name="fade">
-        <VEntityContainer>
-          <EmoteGroupListItem
-            v-for="group in groups"
-            :key="group.metadata.name"
-            :group="group"
-            :can-manage="canManage"
-            :is-selected="selectedGroupNames.includes(group.metadata.name)"
-            :site-origin="localizationSiteOrigin"
-            :localization-running="localizationRunning"
-            @toggle="toggleGroup"
-            @localize="openLocalizeModal([$event])"
-            @remove="removeGroup"
-          >
-            <template #checkbox>
-              <input
-                v-model="selectedGroupNames"
-                :value="group.metadata.name"
-                :disabled="isDeletingResource(group)"
-                name="comment-next-emote-group-checkbox"
-                type="checkbox"
-              />
+        <div class=":uno: flex flex-wrap items-center justify-between gap-2">
+          <span class=":uno: text-sm text-foreground-secondary">
+            已加载 {{ defaultPackSummaries.length }} 个分类
+            <template v-if="selectedDefaultNames.length">
+              · 已选 <strong class=":uno: text-foreground">{{ selectedDefaultNames.length }}</strong> 个
             </template>
-          </EmoteGroupListItem>
-        </VEntityContainer>
-      </Transition>
+          </span>
+          <VSpace>
+            <VButton color="default" size="sm" @click="selectAllDefaultPacks">
+              全选
+            </VButton>
+            <VButton color="default" size="sm" @click="selectNewDefaultPacks">
+              仅选未导入
+            </VButton>
+            <VButton color="default" size="sm" @click="clearDefaultSelection">
+              清空
+            </VButton>
+            <VButton color="default" size="sm" :loading="defaultSourceLoading" @click="loadDefaultSource">
+              重新加载
+            </VButton>
+          </VSpace>
+        </div>
+
+        <VLoading v-if="defaultSourceLoading" />
+        <div v-else class=":uno: grid max-h-[26rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+          <label
+            v-for="pack in defaultPackSummaries"
+            :key="pack.name"
+            class=":uno: flex cursor-pointer items-center gap-3 rounded-lg border border-solid border-border bg-surface px-3 py-2 hover:border-primary/40 hover:bg-primary-soft"
+          >
+            <input v-model="selectedDefaultNames" type="checkbox" :value="pack.name" />
+            <span class=":uno: min-w-0 flex-1">
+              <span class=":uno: block truncate text-sm font-medium text-foreground">{{ pack.name }}</span>
+              <span class=":uno: text-xs text-foreground-muted">
+                {{ typeText(pack.type) }} · {{ pack.count }} 个
+              </span>
+            </span>
+            <span
+              v-if="importedDisplayNames.has(pack.name)"
+              class=":uno: shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-xs font-medium text-info-strong"
+            >
+              已导入
+            </span>
+          </label>
+        </div>
+
+        <div
+          v-if="selectedDefaultHasImages"
+          class=":uno: space-y-2.5 rounded-lg border border-solid border-border bg-surface-subtle p-3"
+        >
+          <label class=":uno: flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+            <input
+              v-model="localizeOnDefaultImport"
+              :disabled="importing || localizationRunning"
+              type="checkbox"
+            />
+            <span>导入后自动将图片表情本地化到 Halo 附件库</span>
+          </label>
+          <EmoteLocalizationFields
+            v-if="localizeOnDefaultImport"
+            :options="localizationOptions"
+            :loading="localizationOptionsLoading"
+            :disabled="importing || localizationRunning"
+            v-model:policy-name="selectedPolicyName"
+            v-model:attachment-group-name="selectedAttachmentGroupName"
+            v-model:use-absolute-url="useAbsoluteLocalizedUrl"
+            @refresh-options="loadLocalizationOptions(true)"
+          />
+        </div>
+      </div>
 
       <template #footer>
-        <VPagination
-          v-model:page="page"
-          v-model:size="pageSize"
-          page-label="页"
-          size-label="条 / 页"
-          :total-label="`共 ${total} 项数据`"
-          :total="total"
-          :size-options="[20, 30, 50, 100]"
-          @change="handlePageChange"
-        />
-      </template>
-    </VCard>
-  </div>
-
-  <VModal
-    v-model:visible="defaultSourceVisible"
-    title="在线表情源"
-    :width="820"
-  >
-    <div class=":uno: space-y-4">
-      <div class=":uno: rounded-lg border border-solid border-gray-200 bg-gray-50 p-3">
-        <div class=":uno: flex flex-wrap items-center justify-between gap-2">
-          <label class=":uno: text-xs font-medium text-gray-700">
-            表情源地址
-          </label>
-          <div class=":uno: flex flex-wrap items-center gap-1.5">
-            <button
-              v-for="preset in EMOTE_SOURCE_PRESETS"
-              :key="preset.id"
-              type="button"
-              :title="preset.description"
-              :disabled="defaultSourceLoading"
-              class=":uno: cursor-pointer rounded-full border border-solid px-2.5 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
-              :class="
-                normalizedDefaultSourceUrl === preset.url
-                  ? ':uno: border-blue-500 bg-blue-50 font-medium text-blue-700'
-                  : ':uno: border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-600'
-              "
-              @click="selectPresetSourceUrl(preset.url)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-        </div>
-        <div class=":uno: mt-2 flex items-center gap-2">
-          <input
-            v-model="defaultSourceUrl"
-            class=":uno: min-w-0 flex-1 rounded-lg border border-solid border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-            placeholder="https://owo.twouu.com/OwO.min.json"
-            type="url"
-          />
-          <VButton
-            type="default"
-            size="sm"
-            class=":uno: shrink-0"
-            :loading="defaultSourceLoading"
-            @click="loadDefaultSource"
-          >
-            加载
-          </VButton>
-        </div>
-        <div class=":uno: mt-2 text-xs leading-5 text-gray-500">
-          支持 OwO JSON 格式；默认优先使用 EdgeOne Pages 国内源，也可一键切换官方 GitHub 源或填入自己的 CDN / 站内文件地址。
-        </div>
-      </div>
-
-      <div class=":uno: flex flex-wrap items-center justify-between gap-2">
-        <span class=":uno: text-sm text-gray-600">
-          已加载 {{ defaultPackSummaries.length }} 个分类
-          <template v-if="selectedDefaultNames.length">
-            · 已选 <strong class=":uno: text-gray-900">{{ selectedDefaultNames.length }}</strong> 个
-          </template>
-        </span>
         <VSpace>
-          <VButton type="default" size="sm" @click="selectAllDefaultPacks">
-            全选
+          <VButton color="default" :disabled="importing" @click="defaultSourceVisible = false">
+            取消
           </VButton>
-          <VButton type="default" size="sm" @click="selectNewDefaultPacks">
-            仅选未导入
-          </VButton>
-          <VButton type="default" size="sm" @click="clearDefaultSelection">
-            清空
-          </VButton>
-          <VButton type="default" size="sm" :loading="defaultSourceLoading" @click="loadDefaultSource">
-            重新加载
+          <VButton color="primary" :disabled="importing || localizationStarting" @click="importDefaultGroups">
+            {{ importing ? "导入中" : localizeOnDefaultImport && selectedDefaultHasImages ? "导入并本地化" : "导入选中分类" }}
           </VButton>
         </VSpace>
-      </div>
+      </template>
+    </VModal>
 
-      <VLoading v-if="defaultSourceLoading" />
-      <div v-else class=":uno: grid max-h-[26rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-        <label
-          v-for="pack in defaultPackSummaries"
-          :key="pack.name"
-          class=":uno: flex cursor-pointer items-center gap-3 rounded-lg border border-solid border-gray-200 bg-white px-3 py-2 hover:border-blue-200 hover:bg-blue-50/40"
+    <VModal
+      v-model:visible="customVisible"
+      title="导入自定义表情 JSON"
+      :width="820"
+    >
+      <div data-comment-next-ui class=":uno: space-y-4">
+        <div
+          class=":uno: rounded-lg border border-dashed border-primary/40 bg-primary-soft p-4"
         >
-          <input v-model="selectedDefaultNames" type="checkbox" :value="pack.name" />
-          <span class=":uno: min-w-0 flex-1">
-            <span class=":uno: block truncate text-sm font-medium text-gray-900">{{ pack.name }}</span>
-            <span class=":uno: text-xs text-gray-500">
-              {{ typeText(pack.type) }} · {{ pack.count }} 个
-            </span>
-          </span>
-          <span
-            v-if="importedDisplayNames.has(pack.name)"
-            class=":uno: shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600"
-          >
-            已导入
-          </span>
-        </label>
-      </div>
-
-      <div
-        v-if="selectedDefaultHasImages"
-        class=":uno: space-y-2.5 rounded-lg border border-solid border-gray-200 bg-gray-50 p-3"
-      >
-        <label class=":uno: flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
           <input
-            v-model="localizeOnDefaultImport"
-            :disabled="importing || localizationRunning"
-            type="checkbox"
+            ref="customFileInput"
+            class=":uno: hidden"
+            type="file"
+            accept=".json,application/json,text/json"
+            @change="handleCustomJsonFileChange"
           />
-          <span>导入后自动将图片表情本地化到 Halo 附件库</span>
-        </label>
-        <EmoteLocalizationFields
-          v-if="localizeOnDefaultImport"
-          :options="localizationOptions"
-          :loading="localizationOptionsLoading"
-          :disabled="importing || localizationRunning"
-          v-model:policy-name="selectedPolicyName"
-          v-model:attachment-group-name="selectedAttachmentGroupName"
-          v-model:use-absolute-url="useAbsoluteLocalizedUrl"
-          @refresh-options="loadLocalizationOptions(true)"
-        />
-      </div>
-    </div>
-
-    <template #footer>
-      <VSpace>
-        <VButton type="default" :disabled="importing" @click="defaultSourceVisible = false">
-          取消
-        </VButton>
-        <VButton type="primary" :disabled="importing || localizationStarting" @click="importDefaultGroups">
-          {{ importing ? "导入中" : localizeOnDefaultImport && selectedDefaultHasImages ? "导入并本地化" : "导入选中分类" }}
-        </VButton>
-      </VSpace>
-    </template>
-  </VModal>
-
-  <VModal
-    v-model:visible="customVisible"
-    title="导入自定义表情 JSON"
-    :width="820"
-  >
-    <div class=":uno: space-y-4">
-      <div
-        class=":uno: rounded-lg border border-dashed border-blue-200 bg-blue-50/40 p-4"
-      >
-        <input
-          ref="customFileInput"
-          class=":uno: hidden"
-          type="file"
-          accept=".json,application/json,text/json"
-          @change="handleCustomJsonFileChange"
-        />
-        <div class=":uno: flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class=":uno: min-w-0">
-            <div class=":uno: text-sm font-medium text-gray-900">
-              从 JSON 文件导入
+          <div class=":uno: flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class=":uno: min-w-0">
+              <div class=":uno: text-sm font-medium text-foreground">
+                从 JSON 文件导入
+              </div>
+              <div class=":uno: mt-1 text-xs leading-5 text-foreground-muted">
+                适合较大的 OwO JSON 文件，解析内容不会写入下方文本框。
+              </div>
             </div>
-            <div class=":uno: mt-1 text-xs leading-5 text-gray-500">
-              适合较大的 OwO JSON 文件，解析内容不会写入下方文本框。
-            </div>
+            <VButton
+              color="secondary"
+              :loading="customJsonParsing"
+              @click="triggerCustomJsonFileSelect"
+            >
+              选择 JSON 文件
+            </VButton>
           </div>
-          <VButton
-            type="secondary"
-            :loading="customJsonParsing"
-            @click="triggerCustomJsonFileSelect"
+          <div
+            v-if="customJsonFileName"
+            class=":uno: mt-3 flex flex-wrap items-center gap-2 text-xs text-primary-strong"
           >
-            选择 JSON 文件
-          </VButton>
+            <span class=":uno: min-w-0 truncate">
+              已解析：{{ customJsonFileName }}
+            </span>
+            <span class=":uno: text-foreground-subtle">·</span>
+            <span>{{ customPackSummaries.length }} 个分类</span>
+          </div>
+        </div>
+
+        <textarea
+          v-model="customJson"
+          class=":uno: h-36 w-full resize-y rounded-lg border border-solid border-input bg-surface p-3 font-mono text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft"
+          placeholder='{"颜文字":{"type":"emoticon","container":[{"icon":"OωO","text":"Author"}]}}'
+        ></textarea>
+        <div class=":uno: flex flex-wrap items-center justify-between gap-2">
+          <span class=":uno: text-sm text-foreground-muted">
+            小片段可以粘贴后解析，格式与 OwO JSON 一致。
+          </span>
+          <VSpace>
+            <VButton
+              v-if="customPackSummaries.length"
+              color="default"
+              size="sm"
+              @click="selectAllCustomPacks"
+            >
+              全选
+            </VButton>
+            <VButton
+              v-if="customPackSummaries.length"
+              color="default"
+              size="sm"
+              @click="selectNewCustomPacks"
+            >
+              仅选未导入
+            </VButton>
+            <VButton
+              v-if="customPackSummaries.length"
+              color="default"
+              size="sm"
+              @click="clearCustomSelection"
+            >
+              清空
+            </VButton>
+            <VButton
+              v-if="customPackSummaries.length"
+              color="default"
+              size="sm"
+              @click="clearCustomParsedPacks"
+            >
+              清空解析结果
+            </VButton>
+            <VButton
+              color="default"
+              size="sm"
+              :disabled="customJsonParsing"
+              @click="parseCustomJson"
+            >
+              解析 JSON
+            </VButton>
+          </VSpace>
         </div>
         <div
-          v-if="customJsonFileName"
-          class=":uno: mt-3 flex flex-wrap items-center gap-2 text-xs text-blue-600"
+          v-if="customPackSummaries.length"
+          class=":uno: grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
         >
-          <span class=":uno: min-w-0 truncate">
-            已解析：{{ customJsonFileName }}
-          </span>
-          <span class=":uno: text-blue-300">·</span>
-          <span>{{ customPackSummaries.length }} 个分类</span>
+          <label
+            v-for="pack in customPackSummaries"
+            :key="pack.name"
+            class=":uno: flex cursor-pointer items-center gap-3 rounded-lg border border-solid border-border bg-surface px-3 py-2 hover:border-primary/40 hover:bg-primary-soft"
+          >
+            <input v-model="selectedCustomNames" type="checkbox" :value="pack.name" />
+            <span class=":uno: min-w-0 flex-1">
+              <span class=":uno: block truncate text-sm font-medium text-foreground">{{ pack.name }}</span>
+              <span class=":uno: text-xs text-foreground-muted">
+                {{ typeText(pack.type) }} · {{ pack.count }} 个
+              </span>
+            </span>
+            <span
+              v-if="importedDisplayNames.has(pack.name)"
+              class=":uno: shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-xs font-medium text-info-strong"
+            >
+              已导入
+            </span>
+          </label>
+        </div>
+
+        <div
+          v-if="selectedCustomHasImages"
+          class=":uno: space-y-2.5 rounded-lg border border-solid border-border bg-surface-subtle p-3"
+        >
+          <label class=":uno: flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+            <input
+              v-model="localizeOnCustomImport"
+              :disabled="importing || customJsonParsing || localizationRunning"
+              type="checkbox"
+            />
+            <span>导入后自动将图片表情本地化到 Halo 附件库</span>
+          </label>
+          <EmoteLocalizationFields
+            v-if="localizeOnCustomImport"
+            :options="localizationOptions"
+            :loading="localizationOptionsLoading"
+            :disabled="importing || customJsonParsing || localizationRunning"
+            v-model:policy-name="selectedPolicyName"
+            v-model:attachment-group-name="selectedAttachmentGroupName"
+            v-model:use-absolute-url="useAbsoluteLocalizedUrl"
+            @refresh-options="loadLocalizationOptions(true)"
+          />
         </div>
       </div>
 
-      <textarea
-        v-model="customJson"
-        class=":uno: h-36 w-full resize-y rounded-lg border border-solid border-gray-200 bg-white p-3 font-mono text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        placeholder='{"颜文字":{"type":"emoticon","container":[{"icon":"OωO","text":"Author"}]}}'
-      ></textarea>
-      <div class=":uno: flex flex-wrap items-center justify-between gap-2">
-        <span class=":uno: text-sm text-gray-500">
-          小片段可以粘贴后解析，格式与 OwO JSON 一致。
-        </span>
+      <template #footer>
         <VSpace>
           <VButton
-            v-if="customPackSummaries.length"
-            type="default"
-            size="sm"
-            @click="selectAllCustomPacks"
+            color="default"
+            :disabled="importing || customJsonParsing"
+            @click="customVisible = false"
           >
-            全选
+            取消
           </VButton>
           <VButton
-            v-if="customPackSummaries.length"
-            type="default"
-            size="sm"
-            @click="selectNewCustomPacks"
+            color="primary"
+            :disabled="importing || customJsonParsing || localizationStarting"
+            @click="importCustomGroups"
           >
-            仅选未导入
-          </VButton>
-          <VButton
-            v-if="customPackSummaries.length"
-            type="default"
-            size="sm"
-            @click="clearCustomSelection"
-          >
-            清空
-          </VButton>
-          <VButton
-            v-if="customPackSummaries.length"
-            type="default"
-            size="sm"
-            @click="clearCustomParsedPacks"
-          >
-            清空解析结果
-          </VButton>
-          <VButton
-            type="default"
-            size="sm"
-            :disabled="customJsonParsing"
-            @click="parseCustomJson"
-          >
-            解析 JSON
+            {{ importing ? "导入中" : localizeOnCustomImport && selectedCustomHasImages ? "导入并本地化" : "导入选中分类" }}
           </VButton>
         </VSpace>
-      </div>
-      <div
-        v-if="customPackSummaries.length"
-        class=":uno: grid max-h-72 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
-      >
-        <label
-          v-for="pack in customPackSummaries"
-          :key="pack.name"
-          class=":uno: flex cursor-pointer items-center gap-3 rounded-lg border border-solid border-gray-200 bg-white px-3 py-2 hover:border-blue-200 hover:bg-blue-50/40"
-        >
-          <input v-model="selectedCustomNames" type="checkbox" :value="pack.name" />
-          <span class=":uno: min-w-0 flex-1">
-            <span class=":uno: block truncate text-sm font-medium text-gray-900">{{ pack.name }}</span>
-            <span class=":uno: text-xs text-gray-500">
-              {{ typeText(pack.type) }} · {{ pack.count }} 个
-            </span>
-          </span>
-          <span
-            v-if="importedDisplayNames.has(pack.name)"
-            class=":uno: shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600"
-          >
-            已导入
-          </span>
-        </label>
-      </div>
+      </template>
+    </VModal>
 
-      <div
-        v-if="selectedCustomHasImages"
-        class=":uno: space-y-2.5 rounded-lg border border-solid border-gray-200 bg-gray-50 p-3"
-      >
-        <label class=":uno: flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
-          <input
-            v-model="localizeOnCustomImport"
-            :disabled="importing || customJsonParsing || localizationRunning"
-            type="checkbox"
-          />
-          <span>导入后自动将图片表情本地化到 Halo 附件库</span>
-        </label>
-        <EmoteLocalizationFields
-          v-if="localizeOnCustomImport"
-          :options="localizationOptions"
-          :loading="localizationOptionsLoading"
-          :disabled="importing || customJsonParsing || localizationRunning"
-          v-model:policy-name="selectedPolicyName"
-          v-model:attachment-group-name="selectedAttachmentGroupName"
-          v-model:use-absolute-url="useAbsoluteLocalizedUrl"
-          @refresh-options="loadLocalizationOptions(true)"
-        />
-      </div>
-    </div>
+    <EmoteLocalizeModal
+      v-model:visible="localizeModalVisible"
+      :groups="localizeModalGroups"
+      :options="localizationOptions"
+      :options-loading="localizationOptionsLoading"
+      :submitting="localizationStarting"
+      :site-origin="localizationSiteOrigin"
+      v-model:policy-name="selectedPolicyName"
+      v-model:attachment-group-name="selectedAttachmentGroupName"
+      v-model:use-absolute-url="useAbsoluteLocalizedUrl"
+      @refresh-options="loadLocalizationOptions(true)"
+      @confirm="confirmLocalizeModal"
+    />
 
-    <template #footer>
-      <VSpace>
-        <VButton
-          type="default"
-          :disabled="importing || customJsonParsing"
-          @click="customVisible = false"
-        >
-          取消
-        </VButton>
-        <VButton
-          type="primary"
-          :disabled="importing || customJsonParsing || localizationStarting"
-          @click="importCustomGroups"
-        >
-          {{ importing ? "导入中" : localizeOnCustomImport && selectedCustomHasImages ? "导入并本地化" : "导入选中分类" }}
-        </VButton>
-      </VSpace>
-    </template>
-  </VModal>
-
-  <EmoteLocalizeModal
-    v-model:visible="localizeModalVisible"
-    :groups="localizeModalGroups"
-    :options="localizationOptions"
-    :options-loading="localizationOptionsLoading"
-    :submitting="localizationStarting"
-    :site-origin="localizationSiteOrigin"
-    v-model:policy-name="selectedPolicyName"
-    v-model:attachment-group-name="selectedAttachmentGroupName"
-    v-model:use-absolute-url="useAbsoluteLocalizedUrl"
-    @refresh-options="loadLocalizationOptions(true)"
-    @confirm="confirmLocalizeModal"
-  />
-
-  <EmoteGroupSortModal
-    v-model:visible="sortVisible"
-    :groups="sortGroups"
-    :saving="sortSaving"
-    @save="saveEmoteGroupOrder"
-  />
+    <EmoteGroupSortModal
+      v-model:visible="sortVisible"
+      :groups="sortGroups"
+      :saving="sortSaving"
+      @save="saveEmoteGroupOrder"
+    />
+  </div>
 </template>

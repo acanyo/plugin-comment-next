@@ -139,7 +139,9 @@ export async function selectAiReplyCandidate(
   return data;
 }
 
-export async function rejectAiReplyRecord(name: string): Promise<AiReplyRecord> {
+export async function rejectAiReplyRecord(
+  name: string
+): Promise<AiReplyRecord> {
   const { data } = await axiosInstance.post<AiReplyRecord>(
     `${AI_REPLY_RECORDS_ENDPOINT}/${name}/reject`
   );

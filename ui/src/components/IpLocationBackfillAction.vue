@@ -106,20 +106,21 @@ async function syncStatus(start = false, checksAfterSave = 0) {
 <template>
   <section
     v-if="canBackfill"
+    data-comment-next-ui
     aria-label="历史评论属地补查"
-    class=":uno: mb-4 rounded border border-gray-200 bg-gray-50 p-4"
+    class=":uno: mb-4 rounded-base border border-solid border-border bg-surface-subtle p-4"
   >
     <div class=":uno: flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div class=":uno: min-w-0 flex-1 basis-64">
-        <div class=":uno: text-sm text-gray-900 font-medium">历史评论属地</div>
-        <p class=":uno: mt-1 text-xs text-gray-600 leading-5">
+        <div class=":uno: text-sm text-foreground font-medium">历史评论属地</div>
+        <p class=":uno: mt-1 text-xs text-foreground-secondary leading-5">
           使用已配置的属地服务补齐历史记录。离线查询只读取本地数据库，在线查询会将公网 IP 发给所选接口。
         </p>
       </div>
       <VButton
         v-if="statusUnavailable"
         size="sm"
-        type="secondary"
+        color="secondary"
         @click="syncStatus()"
       >
         重新读取进度
@@ -127,7 +128,7 @@ async function syncStatus(start = false, checksAfterSave = 0) {
       <VButton
         v-else
         size="sm"
-        type="secondary"
+        color="secondary"
         :disabled="!canStart"
         :loading="starting || running"
         @click="syncStatus(true)"
@@ -135,22 +136,22 @@ async function syncStatus(start = false, checksAfterSave = 0) {
         {{ running ? '补查中…' : '补查历史 IP 属地' }}
       </VButton>
     </div>
-    <p v-if="statusUnavailable" class=":uno: mt-2 text-xs text-gray-600" role="status">
+    <p v-if="statusUnavailable" class=":uno: mt-2 text-xs text-foreground-secondary" role="status">
       暂时无法读取补查进度。
     </p>
-    <p v-else-if="status && !status.lookupEnabled && !running" class=":uno: mt-2 text-xs text-gray-600">
+    <p v-else-if="status && !status.lookupEnabled && !running" class=":uno: mt-2 text-xs text-foreground-secondary">
       请开启「显示评论 IP 属地」，选择离线或在线查询后保存设置。
     </p>
     <div
       v-if="status && counts.length"
-      class=":uno: mt-3 border-t border-gray-200 pt-3"
+      class=":uno: mt-3 border-t border-solid border-border pt-3"
       role="status"
     >
-      <p class=":uno: text-xs text-gray-700 font-medium">{{ stateLabels[status.progress.state] }}</p>
+      <p class=":uno: text-xs text-foreground font-medium">{{ stateLabels[status.progress.state] }}</p>
       <dl class=":uno: mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs">
         <div v-for="count in counts" :key="count.label" class=":uno: flex items-baseline gap-1.5">
-          <dt class=":uno: text-gray-600">{{ count.label }}</dt>
-          <dd class=":uno: m-0 text-gray-900 font-medium tabular-nums">{{ count.value }}</dd>
+          <dt class=":uno: text-foreground-muted">{{ count.label }}</dt>
+          <dd class=":uno: m-0 text-foreground font-medium tabular-nums">{{ count.value }}</dd>
         </div>
       </dl>
     </div>

@@ -68,6 +68,7 @@ function updateShowHeader(event: Event) {
 <template>
   <node-view-wrapper
     as="div"
+    data-comment-next-ui
     :class="['comment-ranking-block', { 'comment-ranking-block--selected': selected }]"
     contenteditable="false"
   >
@@ -120,88 +121,88 @@ function updateShowHeader(event: Event) {
 </template>
 
 <style scoped>
-.comment-ranking-block {
-  margin: 0.75rem 0;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #fff;
+@layer halo-plugins.PluginCommentNext {
+  .comment-ranking-block {
+    margin: 0.75rem 0;
+    overflow: hidden;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-xl);
+    background: var(--ui-color-surface);
+  }
+
+  .comment-ranking-block--selected {
+    border-color: var(--ui-color-border-strong);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--ui-color-ring) 20%, transparent);
+  }
+
+  .comment-ranking-block__label {
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--ui-color-border);
+    color: var(--ui-color-foreground-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .comment-ranking-block__preview {
+    padding: 0.5rem;
+  }
+
+  .comment-ranking-block__settings {
+    padding: 0 1rem;
+    border-top: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface-subtle);
+    color: var(--ui-color-foreground-secondary);
+    font-size: 0.8rem;
+  }
+
+  .comment-ranking-block__settings summary {
+    padding: 0.85rem 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .comment-ranking-block__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding: 0.25rem 0 1rem;
+  }
+
+  .comment-ranking-block__field {
+    display: grid;
+    min-width: 0;
+    gap: 0.4rem;
+  }
+
+  .comment-ranking-block__field--wide {
+    grid-column: 1 / -1;
+  }
+
+  .comment-ranking-block__field input,
+  .comment-ranking-block__field select {
+    min-width: 0;
+    width: 100%;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0.45rem 0.6rem;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground);
+    font: inherit;
+  }
+
+  .comment-ranking-block__toggle {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ui-color-ring);
+    outline-offset: 2px;
+  }
 }
-
-.comment-ranking-block--selected {
-  border-color: #94a3b8;
-  box-shadow: 0 0 0 2px rgb(148 163 184 / 15%);
-}
-
-.comment-ranking-block__label {
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #64748b;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.comment-ranking-block__preview {
-  padding: 0.5rem;
-}
-
-.comment-ranking-block__settings {
-  padding: 0 1rem;
-  border-top: 1px solid #f1f5f9;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.8rem;
-}
-
-.comment-ranking-block__settings summary {
-  padding: 0.85rem 0;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.comment-ranking-block__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-  padding: 0.25rem 0 1rem;
-}
-
-.comment-ranking-block__field {
-  display: grid;
-  min-width: 0;
-  gap: 0.4rem;
-}
-
-.comment-ranking-block__field--wide {
-  grid-column: 1 / -1;
-}
-
-.comment-ranking-block__field input,
-.comment-ranking-block__field select {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #dbe3eb;
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-}
-
-.comment-ranking-block__toggle {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-
-input:focus-visible,
-select:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-  outline: 2px solid #64748b;
-  outline-offset: 2px;
-}
-
 </style>

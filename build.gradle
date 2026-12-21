@@ -40,7 +40,7 @@ repositories {
 }
 
 dependencies {
-    implementation platform('run.halo.tools.platform:plugin:2.27.0')
+    implementation platform('run.halo.tools.platform:plugin:2.28.0')
     compileOnly 'run.halo.app:api'
     compileOnly 'run.halo.aifoundation:api:1.0.0-SNAPSHOT'
     compileOnly 'run.halo.contentsafety:api:1.0.0'
@@ -65,6 +65,7 @@ dependencies {
 // IPv4/IPv6 country and province data built from ip2region 6a276cc7 by
 // halo-dev/plugin-comment-widget v3.5.1. Bundle its data license with the databases.
 tasks.named('processResources', Copy) {
+    dependsOn('buildFrontend')
     from(zipTree('gradle/ip-location/databases.zip'))
 }
 
@@ -74,8 +75,8 @@ test {
 
 node {
     nodeProjectDir = file("${project.projectDir}")
-    version = "22.12.0"
-    pnpmVersion = "10.20.0"
+    version = "24.11.0"
+    pnpmVersion = "11.25.0"
     download = true
 }
 
@@ -110,6 +111,7 @@ build {
 }
 
 halo {
-    version = "2.27.0"
+    version = "2.28.0"
+    imageName = "halohub/halo"
     debug = true
 }

@@ -102,6 +102,7 @@ function updateToggle(
 <template>
   <node-view-wrapper
     as="div"
+    data-comment-next-ui
     :class="['comment-featured-block', { 'comment-featured-block--selected': selected }]"
     contenteditable="false"
   >
@@ -204,132 +205,134 @@ function updateToggle(
 </template>
 
 <style scoped>
-.comment-featured-block {
-  margin: 0.75rem 0;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #fff;
-}
+@layer halo-plugins.PluginCommentNext {
+  .comment-featured-block {
+    margin: 0.75rem 0;
+    overflow: hidden;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-xl);
+    background: var(--ui-color-surface);
+  }
 
-.comment-featured-block--selected {
-  border-color: #94a3b8;
-  box-shadow: 0 0 0 2px rgb(148 163 184 / 15%);
-}
+  .comment-featured-block--selected {
+    border-color: var(--ui-color-border-strong);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--ui-color-ring) 20%, transparent);
+  }
 
-.comment-featured-block__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0.95rem;
-  border-bottom: 1px solid #f1f5f9;
-  background: #fbfcfd;
-}
+  .comment-featured-block__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.95rem;
+    border-bottom: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface-subtle);
+  }
 
-.comment-featured-block__label {
-  color: #64748b;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
+  .comment-featured-block__label {
+    color: var(--ui-color-foreground-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
 
-.comment-featured-block__modes {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem;
-  border-radius: 8px;
-  background: #f1f5f9;
-}
+  .comment-featured-block__modes {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.15rem;
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-color-surface-muted);
+  }
 
-.comment-featured-block__mode-btn {
-  padding: 0.24rem 0.62rem;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #64748b;
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
+  .comment-featured-block__mode-btn {
+    padding: 0.24rem 0.62rem;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: transparent;
+    color: var(--ui-color-foreground-muted);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
 
-.comment-featured-block__mode-btn:hover {
-  color: #334155;
-}
+  .comment-featured-block__mode-btn:hover {
+    color: var(--ui-color-foreground-secondary);
+  }
 
-.comment-featured-block__mode-btn--active {
-  background: #fff;
-  color: #1e293b;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
-}
+  .comment-featured-block__mode-btn--active {
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground);
+    box-shadow: var(--ui-shadow-xs);
+  }
 
-.comment-featured-block__preview {
-  padding: 0.65rem;
-  background: #f8fafc;
-}
+  .comment-featured-block__preview {
+    padding: 0.65rem;
+    background: var(--ui-color-surface-subtle);
+  }
 
-.comment-featured-block__settings {
-  padding: 0 1rem;
-  border-top: 1px solid #f1f5f9;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.8rem;
-}
+  .comment-featured-block__settings {
+    padding: 0 1rem;
+    border-top: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface-subtle);
+    color: var(--ui-color-foreground-secondary);
+    font-size: 0.8rem;
+  }
 
-.comment-featured-block__settings summary {
-  padding: 0.8rem 0;
-  cursor: pointer;
-  font-weight: 600;
-}
+  .comment-featured-block__settings summary {
+    padding: 0.8rem 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
 
-.comment-featured-block__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem;
-  padding: 0.25rem 0 1rem;
-}
+  .comment-featured-block__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+    padding: 0.25rem 0 1rem;
+  }
 
-.comment-featured-block__field {
-  display: grid;
-  min-width: 0;
-  gap: 0.35rem;
-}
+  .comment-featured-block__field {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+  }
 
-.comment-featured-block__field--wide {
-  grid-column: 1 / -1;
-}
+  .comment-featured-block__field--wide {
+    grid-column: 1 / -1;
+  }
 
-.comment-featured-block__field input,
-.comment-featured-block__field select {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #dbe3eb;
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-}
+  .comment-featured-block__field input,
+  .comment-featured-block__field select {
+    min-width: 0;
+    width: 100%;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0.45rem 0.6rem;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground);
+    font: inherit;
+  }
 
-.comment-featured-block__toggle {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: 0.5rem;
-}
+  .comment-featured-block__toggle {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 0.5rem;
+  }
 
-.comment-featured-block__toggle input {
-  width: auto;
-}
+  .comment-featured-block__toggle input {
+    width: auto;
+  }
 
-input:focus-visible,
-select:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-  outline: 2px solid #64748b;
-  outline-offset: 2px;
+  input:focus-visible,
+  select:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ui-color-ring);
+    outline-offset: 2px;
+  }
 }
 </style>

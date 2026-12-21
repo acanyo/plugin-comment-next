@@ -1,10 +1,5 @@
 <script lang="ts" setup>
-import {
-  VButton,
-  VModal,
-  VSpace,
-  VStatusDot,
-} from '@halo-dev/components';
+import { VButton, VModal, VSpace, VStatusDot } from '@halo-dev/components';
 import { utils } from '@halo-dev/ui-shared';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { ReportRecord } from '../api/report-records';
@@ -35,12 +30,16 @@ const targetState = computed(() => getReportTargetState(props.record));
 const statusText = computed(() => getReportTargetStatusText(props.record));
 const statusState = computed(() => getReportTargetStatusState(props.record));
 const reasonText = computed(() => getReportReasonText(props.record.reason));
-const identityText = computed(() => getReportIdentityText(props.record.identityType));
+const identityText = computed(() =>
+  getReportIdentityText(props.record.identityType)
+);
 const contentText = computed(() => getReportContentPreview(props.record));
 const descriptionText = computed(() => props.record.description || '未填写');
 
 const reportedAtText = computed(() =>
-  props.record.creationTime ? utils.date.format(props.record.creationTime) : '--'
+  props.record.creationTime
+    ? utils.date.format(props.record.creationTime)
+    : '--'
 );
 const targetCreationTimeText = computed(() =>
   props.record.targetCreationTime
@@ -48,20 +47,18 @@ const targetCreationTimeText = computed(() =>
     : '--'
 );
 
-const detailItems = computed(() =>
-  [
-    { label: '评论者', value: props.record.authorName || '匿名用户' },
-    { label: '举报人类型', value: identityText.value },
-    { label: '举报类型', value: reasonText.value },
-    { label: '累计举报', value: `${props.record.targetReportCount} 次` },
-    { label: '目标 ID', value: props.record.targetName },
-    { label: '所属评论', value: props.record.parentName || '--' },
-    { label: '来源', value: props.record.subject || '未知来源' },
-    { label: '目标创建', value: targetCreationTimeText.value },
-    { label: '举报时间', value: reportedAtText.value },
-    { label: '举报记录', value: props.record.name },
-  ]
-);
+const detailItems = computed(() => [
+  { label: '评论者', value: props.record.authorName || '匿名用户' },
+  { label: '举报人类型', value: identityText.value },
+  { label: '举报类型', value: reasonText.value },
+  { label: '累计举报', value: `${props.record.targetReportCount} 次` },
+  { label: '目标 ID', value: props.record.targetName },
+  { label: '所属评论', value: props.record.parentName || '--' },
+  { label: '来源', value: props.record.subject || '未知来源' },
+  { label: '目标创建', value: targetCreationTimeText.value },
+  { label: '举报时间', value: reportedAtText.value },
+  { label: '举报记录', value: props.record.name },
+]);
 
 onMounted(() => {
   nextTick(() => {
@@ -99,20 +96,20 @@ function handleModalClosed() {
     :width="760"
     @close="handleModalClosed"
   >
-    <div class=":uno: flex flex-col gap-5">
-      <div class=":uno: flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
-        <VStatusDot :state="targetState" :text="targetText" />
-        <VStatusDot :state="statusState" :text="statusText" />
+    <div data-comment-next-ui class=":uno: flex flex-col gap-5">
+      <div class=":uno: flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-foreground-muted">
+        <VStatusDot :color="targetState" :text="targetText" />
+        <VStatusDot :color="statusState" :text="statusText" />
         <span>{{ reasonText }}</span>
         <span>{{ record.targetReportCount }} 次举报</span>
         <span>举报于 {{ reportedAtText }}</span>
       </div>
 
       <section class=":uno: flex flex-col gap-2">
-        <div class=":uno: text-sm font-medium text-gray-900">被举报内容</div>
+        <div class=":uno: text-sm font-medium text-foreground">被举报内容</div>
         <div
-          class=":uno: max-h-72 overflow-auto rounded border border-solid border-gray-200 bg-white p-3 text-sm leading-6 text-gray-900"
-          :class="record.targetExists ? '' : ':uno: text-gray-400'"
+          class=":uno: max-h-72 overflow-auto rounded-base border border-solid border-border bg-surface p-3 text-sm leading-6 text-foreground"
+          :class="record.targetExists ? '' : ':uno: text-foreground-subtle'"
         >
           <ConsoleCommentContent
             v-if="record.targetExists && record.content"
@@ -125,8 +122,8 @@ function handleModalClosed() {
       </section>
 
       <section class=":uno: flex flex-col gap-2">
-        <div class=":uno: text-sm font-medium text-gray-900">举报说明</div>
-        <p class=":uno: m-0 max-h-40 overflow-auto rounded border border-solid border-gray-200 bg-gray-50 p-3 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
+        <div class=":uno: text-sm font-medium text-foreground">举报说明</div>
+        <p class=":uno: m-0 max-h-40 overflow-auto rounded-base border border-solid border-border bg-surface-subtle p-3 whitespace-pre-wrap break-words text-sm leading-6 text-foreground-secondary">
           {{ descriptionText }}
         </p>
       </section>
@@ -135,12 +132,12 @@ function handleModalClosed() {
         <div
           v-for="item in detailItems"
           :key="item.label"
-          class=":uno: min-w-0 border-0 border-b border-solid border-gray-100 pb-2"
+          class=":uno: min-w-0 border-0 border-b border-solid border-border pb-2"
         >
-          <div class=":uno: mb-1 text-xs font-medium text-gray-500">
+          <div class=":uno: mb-1 text-xs font-medium text-foreground-muted">
             {{ item.label }}
           </div>
-          <div class=":uno: break-all text-sm leading-5 text-gray-900">
+          <div class=":uno: break-all text-sm leading-5 text-foreground">
             {{ item.value }}
           </div>
         </div>
@@ -149,7 +146,7 @@ function handleModalClosed() {
 
     <template #footer>
       <VSpace>
-        <VButton type="secondary" @click="requestClose">
+        <VButton color="secondary" @click="requestClose">
           关闭
         </VButton>
       </VSpace>

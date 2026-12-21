@@ -16,12 +16,6 @@ import {
 import { utils } from '@halo-dev/ui-shared';
 import { computed, onMounted, ref, watch } from 'vue';
 import {
-  type SecurityRule,
-  type SecurityRuleField,
-  type SecurityRuleFieldFilter,
-  type SecurityRuleListType,
-  type SecurityRuleListTypeFilter,
-  type SecurityRuleMatchType,
   cloneSecurityRule,
   createSecurityRule,
   createSecurityRuleDraft,
@@ -29,6 +23,12 @@ import {
   listAllSecurityRules,
   listSecurityRules,
   normalizeSecurityRule,
+  type SecurityRule,
+  type SecurityRuleField,
+  type SecurityRuleFieldFilter,
+  type SecurityRuleListType,
+  type SecurityRuleListTypeFilter,
+  type SecurityRuleMatchType,
   updateSecurityRule,
 } from '../api/security-rules';
 import SecurityRuleListItem from '../components/SecurityRuleListItem.vue';
@@ -73,11 +73,10 @@ const fieldOptions: Array<{ label: string; value: SecurityRuleField }> = [
   { label: 'User-Agent', value: 'UA' },
 ];
 
-const fieldFilterItems: Array<{ label: string; value: SecurityRuleFieldFilter }> =
-  [
-    { label: '全部', value: 'ALL' },
-    ...fieldOptions,
-  ];
+const fieldFilterItems: Array<{
+  label: string;
+  value: SecurityRuleFieldFilter;
+}> = [{ label: '全部', value: 'ALL' }, ...fieldOptions];
 
 const matchTypeOptions: Array<{ label: string; value: SecurityRuleMatchType }> =
   [
@@ -293,174 +292,179 @@ function handlePageChange() {
 </script>
 
 <template>
-  <VPageHeader title="黑灰名单">
-    <template #actions>
-      <VButton v-if="canManage" type="primary" @click="openCreate">
-        新增规则
-      </VButton>
-    </template>
-  </VPageHeader>
-
-  <div class=":uno: m-0 md:m-4">
-    <VCard :body-class="[':uno: !p-0']">
-      <template #header>
-        <div class=":uno: block w-full bg-gray-50 px-4 py-3">
-          <div
-            class=":uno: mb-3 rounded-md border border-solid border-gray-200 bg-white px-3 py-2 text-xs leading-5 text-gray-600"
-          >
-            灰名单用于处理可疑评论：命中后不直接驳回，只会进入待审核；黑名单用于明确违规内容：命中后进入待审核，并标记为已驳回。
-          </div>
-          <div
-            class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
-          >
-            <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
-              <SearchInput
-                v-model="keyword"
-                placeholder="搜索匹配值、原因、规则名"
-              />
-            </div>
-
-            <VSpace spacing="lg" class=":uno: flex-wrap">
-              <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
-              <FilterDropdown
-                v-model="listType"
-                label="名单"
-                :items="listTypeFilterItems"
-              />
-              <FilterDropdown
-                v-model="field"
-                label="字段"
-                :items="fieldFilterItems"
-              />
-              <div class=":uno: flex flex-row gap-2">
-                <div
-                  v-tooltip="'刷新'"
-                  class=":uno: group cursor-pointer rounded p-1 hover:bg-gray-200"
-                  @click="loadRules()"
-                >
-                  <IconRefreshLine
-                    :class="{ ':uno: animate-spin text-gray-900': fetching }"
-                    class=":uno: h-4 w-4 text-gray-600 group-hover:text-gray-900"
-                  />
-                </div>
-              </div>
-            </VSpace>
-          </div>
-        </div>
+  <div data-comment-next-ui>
+    <VPageHeader title="黑灰名单">
+      <template #actions>
+        <VButton v-if="canManage" color="primary" @click="openCreate">
+          新增规则
+        </VButton>
       </template>
+    </VPageHeader>
 
-      <VLoading v-if="loading" />
+    <div class=":uno: m-0 md:m-4">
+      <VCard :body-class="[':uno: !p-0']">
+        <template #header>
+          <div class=":uno: block w-full bg-surface-subtle px-4 py-3">
+            <div
+              class=":uno: mb-3 rounded-md border border-solid border-border bg-surface px-3 py-2 text-xs leading-5 text-foreground-secondary"
+            >
+              灰名单用于处理可疑评论：命中后不直接驳回，只会进入待审核；黑名单用于明确违规内容：命中后进入待审核，并标记为已驳回。
+            </div>
+            <div
+              class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center"
+            >
+              <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
+                <SearchInput
+                  v-model="keyword"
+                  placeholder="搜索匹配值、原因、规则名"
+                />
+              </div>
 
-      <Transition v-else-if="!rules.length" appear name="fade">
-        <VEmpty
-          title="暂无黑灰名单规则"
-          message="添加规则后，命中的评论或回复会自动进入审核。"
-        >
-          <template #actions>
-            <VButton v-if="canManage" type="primary" @click="openCreate">
-              新增规则
-            </VButton>
-          </template>
-        </VEmpty>
-      </Transition>
+              <VSpace spacing="lg" class=":uno: flex-wrap">
+                <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
+                <FilterDropdown
+                  v-model="listType"
+                  label="名单"
+                  :items="listTypeFilterItems"
+                />
+                <FilterDropdown
+                  v-model="field"
+                  label="字段"
+                  :items="fieldFilterItems"
+                />
+                <div class=":uno: flex flex-row gap-2">
+                  <div
+                    v-tooltip="'刷新'"
+                    class=":uno: group cursor-pointer rounded-base p-1 hover:bg-surface-hover"
+                    @click="loadRules()"
+                  >
+                    <IconRefreshLine
+                      :class="{ ':uno: animate-spin text-foreground': fetching }"
+                      class=":uno: h-4 w-4 text-foreground-secondary group-hover:text-foreground"
+                    />
+                  </div>
+                </div>
+              </VSpace>
+            </div>
+          </div>
+        </template>
 
-      <Transition v-else appear name="fade">
-        <VEntityContainer>
-          <SecurityRuleListItem
-            v-for="rule in rules"
-            :key="rule.metadata.name"
-            :rule="rule"
-            :can-manage="canManage"
-            @toggle="toggleRule"
-            @edit="openEdit"
-            @remove="removeRule"
+        <VLoading v-if="loading" />
+
+        <Transition v-else-if="!rules.length" appear name="fade">
+          <VEmpty
+            title="暂无黑灰名单规则"
+            message="添加规则后，命中的评论或回复会自动进入审核。"
+          >
+            <template #actions>
+              <VButton v-if="canManage" color="primary" @click="openCreate">
+                新增规则
+              </VButton>
+            </template>
+          </VEmpty>
+        </Transition>
+
+        <Transition v-else appear name="fade">
+          <VEntityContainer>
+            <SecurityRuleListItem
+              v-for="rule in rules"
+              :key="rule.metadata.name"
+              :rule="rule"
+              :can-manage="canManage"
+              @toggle="toggleRule"
+              @edit="openEdit"
+              @remove="removeRule"
+            />
+          </VEntityContainer>
+        </Transition>
+
+        <template #footer>
+          <VPagination
+            v-model:page="page"
+            v-model:size="pageSize"
+            page-label="页"
+            size-label="条 / 页"
+            :total-label="`共 ${total} 项数据`"
+            :total="total"
+            :size-options="[20, 30, 50, 100]"
+            @change="handlePageChange"
           />
-        </VEntityContainer>
-      </Transition>
+        </template>
+      </VCard>
+    </div>
+
+    <VModal
+      v-model:visible="editorVisible"
+      :title="editorTitle"
+      :width="640"
+      @close="closeEditor"
+    >
+      <div data-comment-next-ui>
+        <FormKit type="form" :actions="false" :config="{ validationVisibility: 'submit' }">
+          <FormKit
+            v-model="form.spec.listType"
+            type="radio"
+            label="名单类型"
+            name="listType"
+            help="灰名单适合可疑内容，命中后等待人工审核；黑名单适合明确违规内容，会额外标记为已驳回。"
+            :options="listTypeOptions"
+          />
+          <FormKit
+            v-model="form.spec.field"
+            type="select"
+            label="匹配字段"
+            name="field"
+            :options="fieldOptions"
+          />
+          <FormKit
+            v-model="form.spec.matchType"
+            type="radio"
+            label="匹配方式"
+            name="matchType"
+            :options="matchTypeOptions"
+          />
+          <FormKit
+            v-model="form.spec.value"
+            type="textarea"
+            label="匹配值"
+            name="value"
+            rows="3"
+            validation="required"
+          />
+          <FormKit
+            v-model="form.spec.reason"
+            type="textarea"
+            label="命中原因"
+            name="reason"
+            rows="2"
+          />
+          <FormKit
+            v-model.number="form.spec.priority"
+            type="number"
+            number="integer"
+            label="优先级"
+            name="priority"
+            validation="number"
+          />
+          <FormKit
+            v-model="form.spec.enabled"
+            type="switch"
+            label="启用规则"
+            name="enabled"
+          />
+        </FormKit>
+      </div>
 
       <template #footer>
-        <VPagination
-          v-model:page="page"
-          v-model:size="pageSize"
-          page-label="页"
-          size-label="条 / 页"
-          :total-label="`共 ${total} 项数据`"
-          :total="total"
-          :size-options="[20, 30, 50, 100]"
-          @change="handlePageChange"
-        />
+        <VSpace>
+          <VButton color="secondary" :disabled="saving" @click="closeEditor">
+            取消
+          </VButton>
+          <VButton color="primary" :disabled="saving" @click="submitRule">
+            {{ saving ? "保存中" : "保存" }}
+          </VButton>
+        </VSpace>
       </template>
-    </VCard>
+    </VModal>
   </div>
-
-  <VModal
-    v-model:visible="editorVisible"
-    :title="editorTitle"
-    :width="640"
-    @close="closeEditor"
-  >
-    <FormKit type="form" :actions="false" :config="{ validationVisibility: 'submit' }">
-      <FormKit
-        v-model="form.spec.listType"
-        type="radio"
-        label="名单类型"
-        name="listType"
-        help="灰名单适合可疑内容，命中后等待人工审核；黑名单适合明确违规内容，会额外标记为已驳回。"
-        :options="listTypeOptions"
-      />
-      <FormKit
-        v-model="form.spec.field"
-        type="select"
-        label="匹配字段"
-        name="field"
-        :options="fieldOptions"
-      />
-      <FormKit
-        v-model="form.spec.matchType"
-        type="radio"
-        label="匹配方式"
-        name="matchType"
-        :options="matchTypeOptions"
-      />
-      <FormKit
-        v-model="form.spec.value"
-        type="textarea"
-        label="匹配值"
-        name="value"
-        rows="3"
-        validation="required"
-      />
-      <FormKit
-        v-model="form.spec.reason"
-        type="textarea"
-        label="命中原因"
-        name="reason"
-        rows="2"
-      />
-      <FormKit
-        v-model.number="form.spec.priority"
-        type="number"
-        label="优先级"
-        name="priority"
-        validation="number"
-      />
-      <FormKit
-        v-model="form.spec.enabled"
-        type="switch"
-        label="启用规则"
-        name="enabled"
-      />
-    </FormKit>
-
-    <template #footer>
-      <VSpace>
-        <VButton type="secondary" :disabled="saving" @click="closeEditor">
-          取消
-        </VButton>
-        <VButton type="primary" :disabled="saving" @click="submitRule">
-          {{ saving ? "保存中" : "保存" }}
-        </VButton>
-      </VSpace>
-    </template>
-  </VModal>
 </template>

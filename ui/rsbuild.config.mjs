@@ -4,6 +4,7 @@ import { UnoCSSRspackPlugin } from '@unocss/webpack/rspack';
 const MANIFEST_PATH = '../src/main/resources/plugin.yaml';
 const OUT_DIR_PROD = '../src/main/resources/ui';
 const OUT_DIR_DEV = '../build/resources/main/ui';
+const PLUGIN_CSS_LAYER = 'halo-plugins.PluginCommentNext';
 const COMMENT_ELEMENTS = new Set([
   'comment-next',
   'comment-next-content',
@@ -11,6 +12,36 @@ const COMMENT_ELEMENTS = new Set([
   'comment-ranking',
   'comment-ranking-sidebar',
 ]);
+
+function wrapPackageCssInLayerPlugin() {
+  return {
+    postcssPlugin: 'plugin-comment-next-wrap-package-css',
+    Once(root, { AtRule }) {
+      const file = root.source?.input?.file || '';
+      if (!file.includes('comment-next.css')) {
+        return;
+      }
+      const alreadyLayered = root.nodes.every(
+        (node) =>
+          node.type === 'comment' ||
+          (node.type === 'atrule' &&
+            node.name === 'layer' &&
+            node.params.startsWith(PLUGIN_CSS_LAYER))
+      );
+      if (alreadyLayered) {
+        return;
+      }
+      const layer = new AtRule({
+        name: 'layer',
+        params: PLUGIN_CSS_LAYER,
+      });
+      layer.append(root.nodes);
+      root.removeAll();
+      root.append(layer);
+    },
+  };
+}
+wrapPackageCssInLayerPlugin.postcss = true;
 
 export default rsbuildConfig({
   manifestPath: MANIFEST_PATH,
@@ -31,6 +62,9 @@ export default rsbuildConfig({
         },
       },
       tools: {
+        postcss: (_opts, { addPlugins }) => {
+          addPlugins(wrapPackageCssInLayerPlugin());
+        },
         rspack: {
           plugins: [UnoCSSRspackPlugin()],
           optimization: {

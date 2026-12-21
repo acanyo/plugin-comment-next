@@ -10,7 +10,7 @@ import { isAxiosError } from 'axios';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import StyleAppearancePanel from './StyleAppearancePanel.vue';
 import StyleAssistantPanel from './StyleAssistantPanel.vue';
-import StylePreviewPane from './StylePreviewPane.vue';
+import type StylePreviewPane from './StylePreviewPane.vue';
 import {
   type CommentNextStyle,
   getStyleWorkbench,
@@ -153,7 +153,7 @@ onBeforeUnmount(() =>
 </script>
 
 <template>
-  <div class="cn-style-workbench">
+  <div data-comment-next-ui class="cn-style-workbench">
     <header class="cn-style-header">
       <RouterLink :to="{ name: 'Comments' }" class="cn-style-text-button cn-style-back" aria-label="返回评论管理">
         <IconArrowLeft aria-hidden="true" /><span>评论管理</span>

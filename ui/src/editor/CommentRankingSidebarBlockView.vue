@@ -72,6 +72,7 @@ function updateShowHeader(event: Event) {
 <template>
   <node-view-wrapper
     as="div"
+    data-comment-next-ui
     :class="['comment-ranking-sidebar-block', { 'comment-ranking-sidebar-block--selected': selected }]"
     contenteditable="false"
   >
@@ -127,95 +128,97 @@ function updateShowHeader(event: Event) {
 </template>
 
 <style scoped>
-.comment-ranking-sidebar-block {
-  margin: 0.75rem 0;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #fff;
-}
+@layer halo-plugins.PluginCommentNext {
+  .comment-ranking-sidebar-block {
+    margin: 0.75rem 0;
+    overflow: hidden;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-xl);
+    background: var(--ui-color-surface);
+  }
 
-.comment-ranking-sidebar-block--selected {
-  border-color: #94a3b8;
-  box-shadow: 0 0 0 2px rgb(148 163 184 / 15%);
-}
+  .comment-ranking-sidebar-block--selected {
+    border-color: var(--ui-color-border-strong);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--ui-color-ring) 20%, transparent);
+  }
 
-.comment-ranking-sidebar-block__label {
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
-  color: #64748b;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
+  .comment-ranking-sidebar-block__label {
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--ui-color-border);
+    color: var(--ui-color-foreground-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
 
-.comment-ranking-sidebar-block__preview {
-  max-width: 24rem;
-  padding: 0.75rem;
-}
+  .comment-ranking-sidebar-block__preview {
+    max-width: 24rem;
+    padding: 0.75rem;
+  }
 
-.comment-ranking-sidebar-block__settings {
-  padding: 0 1rem;
-  border-top: 1px solid #f1f5f9;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.8rem;
-}
+  .comment-ranking-sidebar-block__settings {
+    padding: 0 1rem;
+    border-top: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface-subtle);
+    color: var(--ui-color-foreground-secondary);
+    font-size: 0.8rem;
+  }
 
-.comment-ranking-sidebar-block__settings summary {
-  padding: 0.85rem 0;
-  cursor: pointer;
-  font-weight: 600;
-}
+  .comment-ranking-sidebar-block__settings summary {
+    padding: 0.85rem 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
 
-.comment-ranking-sidebar-block__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-}
+  .comment-ranking-sidebar-block__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+  }
 
-.comment-ranking-sidebar-block__fields label {
-  display: grid;
-  min-width: 0;
-  gap: 0.35rem;
-}
+  .comment-ranking-sidebar-block__fields label {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+  }
 
-.comment-ranking-sidebar-block__wide {
-  grid-column: 1 / -1;
-}
+  .comment-ranking-sidebar-block__wide {
+    grid-column: 1 / -1;
+  }
 
-.comment-ranking-sidebar-block__fields input,
-.comment-ranking-sidebar-block__fields select {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #dbe3eb;
-  border-radius: 6px;
-  padding: 0.42rem 0.55rem;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-}
+  .comment-ranking-sidebar-block__fields input,
+  .comment-ranking-sidebar-block__fields select {
+    min-width: 0;
+    width: 100%;
+    border: 1px solid var(--ui-color-input);
+    border-radius: var(--ui-radius-md);
+    padding: 0.42rem 0.55rem;
+    background: var(--ui-color-surface);
+    color: var(--ui-color-foreground);
+    font: inherit;
+  }
 
-label.comment-ranking-sidebar-block__toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
+  label.comment-ranking-sidebar-block__toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
 
-.comment-ranking-sidebar-block__toggle input {
-  width: auto;
-}
+  .comment-ranking-sidebar-block__toggle input {
+    width: auto;
+  }
 
-.comment-ranking-sidebar-block__hint {
-  margin: 0 0 0.75rem;
-  color: #64748b;
-  font-size: 0.7rem;
-}
+  .comment-ranking-sidebar-block__hint {
+    margin: 0 0 0.75rem;
+    color: var(--ui-color-foreground-muted);
+    font-size: 0.7rem;
+  }
 
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible {
-  outline: 2px solid #64748b;
-  outline-offset: 2px;
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ui-color-ring);
+    outline-offset: 2px;
+  }
 }
 </style>

@@ -28,6 +28,7 @@ import {
 } from './editor';
 import { openAiReplyGenerateModal } from './services/ai-reply-modal';
 import { openCommentStampModal } from './services/comment-stamp-modal';
+import './style/theme.css';
 import 'uno.css';
 
 const ConsoleCommentEditor = defineAsyncComponent({

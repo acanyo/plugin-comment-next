@@ -80,7 +80,7 @@ function handleRevokeBadge(badge: CommentNextBadge) {
     <template #start>
       <VEntityField :title="displayName" width="22rem">
         <template #description>
-          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-gray-500">
+          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-foreground-muted">
             <span>{{ identityTypeText(profile.spec.identityType) }}</span>
             <span class=":uno: max-w-80 truncate">{{ identityDescription }}</span>
             <span class=":uno: max-w-80 truncate">{{ profile.metadata.name }}</span>
@@ -92,7 +92,7 @@ function handleRevokeBadge(badge: CommentNextBadge) {
     <template #end>
       <VEntityField title="活跃评论" width="8rem">
         <template #description>
-          <span class=":uno: text-sm tabular-nums text-gray-600">
+          <span class=":uno: text-sm tabular-nums text-foreground-secondary">
             {{ profile.spec.activeCommentCount || 0 }} 条
           </span>
         </template>
@@ -103,7 +103,7 @@ function handleRevokeBadge(badge: CommentNextBadge) {
             <span
               v-for="badge in badges"
               :key="badge.id || badge.label"
-              class="comment-next-console-profile-badge :uno: inline-flex max-w-36 items-center gap-[0.35rem] rounded-full border border-solid [border-color:color-mix(in_srgb,var(--comment-next-console-badge-color),white_70%)] [background:color-mix(in_srgb,var(--comment-next-console-badge-color),white_92%)] px-2 py-[0.1875rem] text-xs text-[var(--comment-next-console-badge-color)] font-[650]"
+              class="comment-next-console-profile-badge :uno: inline-flex max-w-36 items-center gap-[0.35rem] rounded-full border border-solid [border-color:color-mix(in_oklab,var(--comment-next-console-badge-color)_30%,transparent)] [background:color-mix(in_oklab,var(--comment-next-console-badge-color)_12%,transparent)] px-2 py-[0.1875rem] text-xs text-[var(--comment-next-console-badge-color)] font-[650]"
               :style="badgeStyle(badge)"
               :title="badge.title || badge.label"
             >
@@ -119,7 +119,7 @@ function handleRevokeBadge(badge: CommentNextBadge) {
               <button
                 v-if="canRevokeBadge(badge)"
                 type="button"
-                class="comment-next-console-profile-badge-revoke :uno: -mr-1 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-current opacity-62 hover:[background:color-mix(in_srgb,var(--comment-next-console-badge-color),white_82%)] hover:opacity-100"
+                class="comment-next-console-profile-badge-revoke :uno: -mr-1 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-current opacity-62 hover:[background:color-mix(in_oklab,var(--comment-next-console-badge-color)_20%,transparent)] hover:opacity-100"
                 title="撤销徽章"
                 aria-label="撤销徽章"
                 @click.stop="handleRevokeBadge(badge)"
@@ -128,7 +128,7 @@ function handleRevokeBadge(badge: CommentNextBadge) {
               </button>
             </span>
           </div>
-          <VStatusDot v-else state="default" text="暂无徽章" />
+          <VStatusDot v-else color="default" text="暂无徽章" />
         </template>
       </VEntityField>
       <VEntityField v-if="isDeleting" width="7rem">
@@ -136,14 +136,14 @@ function handleRevokeBadge(badge: CommentNextBadge) {
           <VStatusDot
             v-tooltip="'删除中'"
             animate
-            state="warning"
+            color="warning"
             text="删除中"
           />
         </template>
       </VEntityField>
       <VEntityField width="8rem">
         <template #description>
-          <span class=":uno: truncate text-xs tabular-nums text-gray-500">
+          <span class=":uno: truncate text-xs tabular-nums text-foreground-muted">
             {{ createdAtText }}
           </span>
         </template>

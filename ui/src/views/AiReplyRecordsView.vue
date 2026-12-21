@@ -172,85 +172,87 @@ function rejectRecord(record: AiReplyRecord) {
 </script>
 
 <template>
-  <VPageHeader title="AI 回复管理" />
+  <div data-comment-next-ui>
+    <VPageHeader title="AI 回复管理" />
 
-  <div class=":uno: m-0 md:m-4">
-    <VCard :body-class="[':uno: !p-0']">
-      <template #header>
-        <div class=":uno: block w-full bg-gray-50 px-4 py-3">
-          <div class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center">
-            <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
-              <SearchInput
-                v-model="keyword"
-                placeholder="搜索生成内容、源内容、用户"
-              />
-            </div>
-
-            <VSpace spacing="lg" class=":uno: flex-wrap">
-              <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
-              <FilterDropdown v-model="target" label="目标" :items="targetOptions" />
-              <FilterDropdown v-model="trigger" label="触发" :items="triggerOptions" />
-              <FilterDropdown v-model="status" label="状态" :items="statusOptions" />
-              <div class=":uno: flex flex-row gap-2">
-                <div
-                  v-tooltip="'刷新'"
-                  class=":uno: group cursor-pointer rounded p-1 hover:bg-gray-200"
-                  @click="loadRecords()"
-                >
-                  <IconRefreshLine
-                    :class="{ ':uno: animate-spin text-gray-900': fetching }"
-                    class=":uno: h-4 w-4 text-gray-600 group-hover:text-gray-900"
-                  />
-                </div>
+    <div class=":uno: m-0 md:m-4">
+      <VCard :body-class="[':uno: !p-0']">
+        <template #header>
+          <div class=":uno: block w-full bg-surface-subtle px-4 py-3">
+            <div class=":uno: relative flex flex-col flex-wrap items-start gap-4 sm:flex-row sm:items-center">
+              <div class=":uno: flex w-full flex-1 items-center sm:w-auto">
+                <SearchInput
+                  v-model="keyword"
+                  placeholder="搜索生成内容、源内容、用户"
+                />
               </div>
-            </VSpace>
+
+              <VSpace spacing="lg" class=":uno: flex-wrap">
+                <FilterCleanButton v-if="hasFilters" @click="clearFilters" />
+                <FilterDropdown v-model="target" label="目标" :items="targetOptions" />
+                <FilterDropdown v-model="trigger" label="触发" :items="triggerOptions" />
+                <FilterDropdown v-model="status" label="状态" :items="statusOptions" />
+                <div class=":uno: flex flex-row gap-2">
+                  <div
+                    v-tooltip="'刷新'"
+                    class=":uno: group cursor-pointer rounded-base p-1 hover:bg-surface-hover"
+                    @click="loadRecords()"
+                  >
+                    <IconRefreshLine
+                      :class="{ ':uno: animate-spin text-foreground': fetching }"
+                      class=":uno: h-4 w-4 text-foreground-secondary group-hover:text-foreground"
+                    />
+                  </div>
+                </div>
+              </VSpace>
+            </div>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <VLoading v-if="loading" />
+        <VLoading v-if="loading" />
 
-      <Transition v-else-if="!records.length" appear name="fade">
-        <VEmpty
-          title="暂无 AI 回复记录"
-          message="开启 AI 自动回复后，生成的回复会先出现在这里。"
-        />
-      </Transition>
-
-      <Transition v-else appear name="fade">
-        <VEntityContainer>
-          <AiReplyRecordListItem
-            v-for="record in records"
-            :key="record.metadata.name"
-            :record="record"
-            :can-manage="canManage"
-            @view="openReviewModal"
-            @reject="rejectRecord"
+        <Transition v-else-if="!records.length" appear name="fade">
+          <VEmpty
+            title="暂无 AI 回复记录"
+            message="开启 AI 自动回复后，生成的回复会先出现在这里。"
           />
-        </VEntityContainer>
-      </Transition>
+        </Transition>
 
-      <template #footer>
-        <VPagination
-          v-model:page="page"
-          v-model:size="pageSize"
-          page-label="页"
-          size-label="条 / 页"
-          :total-label="`共 ${total} 项数据`"
-          :total="total"
-          :size-options="[20, 30, 50, 100]"
-          @change="handlePageChange"
-        />
-      </template>
-    </VCard>
+        <Transition v-else appear name="fade">
+          <VEntityContainer>
+            <AiReplyRecordListItem
+              v-for="record in records"
+              :key="record.metadata.name"
+              :record="record"
+              :can-manage="canManage"
+              @view="openReviewModal"
+              @reject="rejectRecord"
+            />
+          </VEntityContainer>
+        </Transition>
+
+        <template #footer>
+          <VPagination
+            v-model:page="page"
+            v-model:size="pageSize"
+            page-label="页"
+            size-label="条 / 页"
+            :total-label="`共 ${total} 项数据`"
+            :total="total"
+            :size-options="[20, 30, 50, 100]"
+            @change="handlePageChange"
+          />
+        </template>
+      </VCard>
+    </div>
+
+    <AiReplyRecordReviewModal
+      v-if="reviewingRecord"
+      :record="reviewingRecord"
+      :can-manage="canManage"
+      @close="reviewingRecord = undefined"
+      @publish="publishRecord"
+      @reject="rejectRecord"
+    />
   </div>
-
-  <AiReplyRecordReviewModal
-    v-if="reviewingRecord"
-    :record="reviewingRecord"
-    :can-manage="canManage"
-    @close="reviewingRecord = undefined"
-    @publish="publishRecord"
-    @reject="rejectRecord"
-  />
 </template>

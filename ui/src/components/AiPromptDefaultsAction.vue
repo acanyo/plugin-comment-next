@@ -84,12 +84,13 @@ async function applyLatestPromptDefaults() {
 
 <template>
   <VAlert
-    type="info"
+    data-comment-next-ui
+    color="info"
     title="更新当前版本的默认提示词"
     description="插件升级不会自动覆盖你已经保存的提示词；需要时可手动获取最新版。"
   >
     <template #actions>
-      <VButton size="sm" type="secondary" @click="requestLatestPromptDefaults">
+      <VButton size="sm" color="secondary" @click="requestLatestPromptDefaults">
         <template #icon>
           <IconRefreshLine />
         </template>

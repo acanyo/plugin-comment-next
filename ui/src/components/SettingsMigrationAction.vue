@@ -77,16 +77,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="canMigrate && pending" class=":uno: mb-4">
+  <div v-if="canMigrate && pending" data-comment-next-ui class=":uno: mb-4">
     <VAlert
-      type="warning"
+      color="warning"
       title="检测到旧版本设置配置"
       :description="`设置菜单已精简为 7 个分组，检测到 ${status?.legacyGroups.length ?? 0} 项旧配置（${legacySummary}）。点击右侧按钮可一键迁移到新分组。`"
     >
       <template #actions>
         <VButton
           size="sm"
-          type="secondary"
+          color="secondary"
           :loading="migrating"
           @click="confirmMigrate"
         >

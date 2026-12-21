@@ -28,16 +28,16 @@ const failuresExpanded = ref(false);
 
 const isRunning = computed(() => props.progress.state === 'RUNNING');
 
-const stateDot = computed<'success' | 'warning' | 'error' | 'default'>(() => {
+const stateDot = computed<'success' | 'warning' | 'danger' | 'default'>(() => {
   const map: Record<
     EmoteLocalizationState,
-    'success' | 'warning' | 'error' | 'default'
+    'success' | 'warning' | 'danger' | 'default'
   > = {
     IDLE: 'default',
     RUNNING: 'warning',
     COMPLETED: props.progress.failedItems > 0 ? 'warning' : 'success',
     CANCELLED: 'warning',
-    FAILED: 'error',
+    FAILED: 'danger',
   };
   return map[props.progress.state];
 });
@@ -100,15 +100,15 @@ const failedGroupNames = computed(() => {
   <section
     v-if="props.progress.state !== 'IDLE'"
     aria-label="表情图片本地化进度"
-    class=":uno: border-b border-solid border-gray-200 bg-blue-50/40 px-4 py-3"
+    class=":uno: border-b border-solid border-border bg-info-soft px-4 py-3"
   >
     <div class=":uno: flex flex-wrap items-center justify-between gap-3">
       <div class=":uno: flex min-w-0 items-center gap-2">
         <VStatusDot
           :animate="isRunning"
-          :state="stateDot"
+          :color="stateDot"
         />
-        <span class=":uno: truncate text-sm font-medium text-gray-900">
+        <span class=":uno: truncate text-sm font-medium text-foreground">
           {{ stateTitle }}
         </span>
       </div>
@@ -117,7 +117,7 @@ const failedGroupNames = computed(() => {
         <VButton
           v-if="isRunning && props.canManage"
           size="sm"
-          type="secondary"
+          color="secondary"
           :loading="props.cancelling"
           @click="emit('cancel')"
         >
@@ -127,14 +127,14 @@ const failedGroupNames = computed(() => {
           <VButton
             v-if="props.canManage && failedGroupNames.length"
             size="sm"
-            type="secondary"
+            color="secondary"
             @click="emit('retryFailed', failedGroupNames)"
           >
             重试失败分类
           </VButton>
           <VButton
             size="sm"
-            type="default"
+            color="default"
             @click="emit('dismiss')"
           >
             关闭
@@ -144,36 +144,36 @@ const failedGroupNames = computed(() => {
     </div>
 
     <div class=":uno: mt-2.5">
-      <div class=":uno: h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+      <div class=":uno: h-1.5 w-full overflow-hidden rounded-full bg-surface-fill">
         <div
           class=":uno: h-full rounded-full transition-all duration-300"
           :class="
             props.progress.state === 'FAILED'
-              ? ':uno: bg-red-500'
+              ? ':uno: bg-danger'
               : props.progress.failedItems > 0
-                ? ':uno: bg-amber-500'
-                : ':uno: bg-blue-600'
+                ? ':uno: bg-warning'
+                : ':uno: bg-primary'
           "
           :style="{ width: `${progressPercent}%` }"
         />
       </div>
 
-      <div class=":uno: mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-xs text-gray-600">
+      <div class=":uno: mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-xs text-foreground-secondary">
         <div class=":uno: flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
           <span>
-            进度 <strong class=":uno: text-gray-900">{{ props.progress.processedItems }}/{{ props.progress.totalItems }}</strong>
+            进度 <strong class=":uno: text-foreground">{{ props.progress.processedItems }}/{{ props.progress.totalItems }}</strong>
             （{{ progressPercent }}%）
           </span>
           <span>
-            已上传 <strong class=":uno: text-gray-900">{{ props.progress.localizedItems }}</strong>
+            已上传 <strong class=":uno: text-foreground">{{ props.progress.localizedItems }}</strong>
           </span>
           <span v-if="props.progress.reusedItems > 0">
-            复用附件 <strong class=":uno: text-gray-900">{{ props.progress.reusedItems }}</strong>
+            复用附件 <strong class=":uno: text-foreground">{{ props.progress.reusedItems }}</strong>
           </span>
           <span v-if="props.progress.skippedItems > 0">
-            已跳过 <strong class=":uno: text-gray-900">{{ props.progress.skippedItems }}</strong>
+            已跳过 <strong class=":uno: text-foreground">{{ props.progress.skippedItems }}</strong>
           </span>
-          <span v-if="props.progress.failedItems > 0" class=":uno: text-amber-700">
+          <span v-if="props.progress.failedItems > 0" class=":uno: text-warning-strong">
             失败 <strong>{{ props.progress.failedItems }}</strong>
           </span>
         </div>
@@ -181,7 +181,7 @@ const failedGroupNames = computed(() => {
         <button
           v-if="props.progress.failures.length"
           type="button"
-          class=":uno: cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-blue-600 hover:text-blue-700"
+          class=":uno: cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-link hover:text-link-hover"
           @click="failuresExpanded = !failuresExpanded"
         >
           {{ failuresExpanded ? '收起失败明细' : `查看失败明细（${props.progress.failures.length}）` }}
@@ -191,20 +191,20 @@ const failedGroupNames = computed(() => {
 
     <div
       v-if="failuresExpanded && props.progress.failures.length"
-      class=":uno: mt-2.5 max-h-40 overflow-y-auto rounded-md border border-solid border-amber-200 bg-white p-2.5 text-xs"
+      class=":uno: mt-2.5 max-h-40 overflow-y-auto rounded-md border border-solid border-warning/30 bg-surface p-2.5 text-xs"
     >
       <div
         v-for="(item, index) in props.progress.failures"
         :key="`${item.sourceUrl}-${index}`"
-        class=":uno: flex flex-col gap-0.5 border-b border-solid border-gray-100 py-1.5 last:border-b-0"
+        class=":uno: flex flex-col gap-0.5 border-b border-solid border-border py-1.5 last:border-b-0"
       >
         <div class=":uno: flex flex-wrap items-center justify-between gap-2">
-          <span class=":uno: font-medium text-gray-800">
+          <span class=":uno: font-medium text-foreground">
             {{ item.groupDisplayName }}<template v-if="item.itemText"> · {{ item.itemText }}</template>
           </span>
-          <span class=":uno: text-amber-700">{{ item.reason }}</span>
+          <span class=":uno: text-warning-strong">{{ item.reason }}</span>
         </div>
-        <span class=":uno: truncate font-mono text-[11px] text-gray-400">
+        <span class=":uno: truncate font-mono text-[11px] text-foreground-subtle">
           {{ item.sourceUrl }}
         </span>
       </div>

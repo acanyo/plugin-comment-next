@@ -43,41 +43,46 @@ const triggerTextMap: Record<AiReplyRecord['spec']['triggerType'], string> = {
   MENTION: '@ 提及',
 };
 
-const statusStateMap: Record<
+const statusColorMap: Record<
   AiReplyRecord['spec']['status'],
-  'default' | 'success' | 'warning' | 'error'
+  'default' | 'success' | 'warning' | 'danger'
 > = {
   PENDING_REVIEW: 'warning',
   PUBLISHED: 'success',
   REJECTED: 'default',
-  FAILED: 'error',
+  FAILED: 'danger',
 };
 
-const canPublish = computed(() =>
-  props.canManage &&
-  props.record.spec.status === 'PENDING_REVIEW' &&
-  (Boolean(props.record.spec.replyContent?.trim()) ||
-    Boolean(props.record.spec.replyCandidates?.length))
+const canPublish = computed(
+  () =>
+    props.canManage &&
+    props.record.spec.status === 'PENDING_REVIEW' &&
+    (Boolean(props.record.spec.replyContent?.trim()) ||
+      Boolean(props.record.spec.replyCandidates?.length))
 );
 
-const canReject = computed(() =>
-  props.canManage && props.record.spec.status === 'PENDING_REVIEW'
+const canReject = computed(
+  () => props.canManage && props.record.spec.status === 'PENDING_REVIEW'
 );
 
 const candidateList = computed(() => props.record.spec.replyCandidates ?? []);
 
-const replyContent = computed(() =>
-  props.record.spec.replyContent?.trim() ||
-  candidateList.value[0]?.content?.trim() ||
-  '无回复内容'
+const replyContent = computed(
+  () =>
+    props.record.spec.replyContent?.trim() ||
+    candidateList.value[0]?.content?.trim() ||
+    '无回复内容'
 );
 
-const sourceContent = computed(() =>
-  props.record.spec.sourceContent?.trim() || '无源内容'
+const sourceContent = computed(
+  () => props.record.spec.sourceContent?.trim() || '无源内容'
 );
 
-const assistantText = computed(() =>
-  props.record.spec.assistantName || props.record.spec.assistantUserName || '评论助手'
+const assistantText = computed(
+  () =>
+    props.record.spec.assistantName ||
+    props.record.spec.assistantUserName ||
+    '评论助手'
 );
 
 const generatedAtText = computed(() =>
@@ -93,7 +98,8 @@ const publishedAtText = computed(() =>
 );
 
 const candidateCountText = computed(() => {
-  const count = candidateList.value.length || (props.record.spec.replyContent ? 1 : 0);
+  const count =
+    candidateList.value.length || (props.record.spec.replyContent ? 1 : 0);
   return count ? `${count} 条候选` : '无候选';
 });
 
@@ -105,7 +111,9 @@ const targetTooltip = computed(() =>
     props.record.spec.quoteReplyName
       ? `引用回复：${props.record.spec.quoteReplyName}`
       : '',
-    props.record.spec.replyName ? `已发布回复：${props.record.spec.replyName}` : '',
+    props.record.spec.replyName
+      ? `已发布回复：${props.record.spec.replyName}`
+      : '',
     props.record.spec.subject ? `来源：${props.record.spec.subject}` : '',
   ]
     .filter(Boolean)
@@ -126,18 +134,18 @@ function handleReject() {
       <VEntityField width="100%" max-width="100%">
         <template #description>
           <div class=":uno: flex min-w-0 flex-col gap-2">
-            <p class=":uno: line-clamp-2 text-sm font-medium leading-5 text-gray-900">
+            <p class=":uno: line-clamp-2 text-sm font-medium leading-5 text-foreground">
               {{ replyContent }}
             </p>
-            <p class=":uno: line-clamp-1 text-xs leading-5 text-gray-500">
+            <p class=":uno: line-clamp-1 text-xs leading-5 text-foreground-muted">
               源内容：{{ sourceContent }}
             </p>
-            <div class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+            <div class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground-muted">
               <span>{{ assistantText }}</span>
               <span>{{ targetTextMap[record.spec.targetType] }}</span>
               <span>{{ triggerTextMap[record.spec.triggerType] }}</span>
               <span>{{ candidateCountText }}</span>
-              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-gray-400">
+              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-foreground-subtle">
                 对象信息
               </span>
             </div>
@@ -150,7 +158,7 @@ function handleReject() {
       <VEntityField title="状态" width="7rem">
         <template #description>
           <VStatusDot
-            :state="statusStateMap[record.spec.status]"
+            :color="statusColorMap[record.spec.status]"
             :text="statusTextMap[record.spec.status]"
           />
         </template>
@@ -159,7 +167,7 @@ function handleReject() {
         <template #description>
           <span
             v-tooltip="record.spec.status === 'PUBLISHED' ? `发布时间：${publishedAtText}` : ''"
-            class=":uno: truncate text-xs tabular-nums text-gray-500"
+            class=":uno: truncate text-xs tabular-nums text-foreground-muted"
           >
             {{ generatedAtText }}
           </span>
@@ -167,7 +175,7 @@ function handleReject() {
       </VEntityField>
       <VEntityField title="操作" width="7rem">
         <template #description>
-          <VButton size="sm" type="secondary" @click="emit('view', record)">
+          <VButton size="sm" color="secondary" @click="emit('view', record)">
             查看回复
           </VButton>
         </template>
@@ -176,7 +184,7 @@ function handleReject() {
 
     <template v-if="record.spec.error" #footer>
       <div class=":uno: px-4 pb-3">
-        <div v-if="record.spec.error" class=":uno: text-xs leading-5 text-red-600">
+        <div v-if="record.spec.error" class=":uno: text-xs leading-5 text-danger-strong">
           {{ record.spec.error }}
         </div>
       </div>

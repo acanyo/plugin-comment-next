@@ -1,12 +1,14 @@
 <script lang="ts" setup>
-import {
-  VButton,
-  VModal,
-  VSpace,
-  VStatusDot,
-} from '@halo-dev/components';
+import { VButton, VModal, VSpace, VStatusDot } from '@halo-dev/components';
 import { utils } from '@halo-dev/ui-shared';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import type { AiReplyCandidate, AiReplyRecord } from '../api/ai-reply-records';
 
 const props = withDefaults(
@@ -36,14 +38,14 @@ const statusTextMap: Record<AiReplyRecord['spec']['status'], string> = {
   FAILED: '失败',
 };
 
-const statusStateMap: Record<
+const statusColorMap: Record<
   AiReplyRecord['spec']['status'],
-  'default' | 'success' | 'warning' | 'error'
+  'default' | 'success' | 'warning' | 'danger'
 > = {
   PENDING_REVIEW: 'warning',
   PUBLISHED: 'success',
   REJECTED: 'default',
-  FAILED: 'error',
+  FAILED: 'danger',
 };
 
 const targetTextMap: Record<AiReplyRecord['spec']['targetType'], string> = {
@@ -75,11 +77,13 @@ const candidates = computed<AiReplyCandidate[]>(() => {
 });
 
 const selectedCandidate = computed(() =>
-  candidates.value.find((candidate) => candidate.index === selectedCandidateIndex.value)
+  candidates.value.find(
+    (candidate) => candidate.index === selectedCandidateIndex.value
+  )
 );
 
-const sourceContent = computed(() =>
-  props.record.spec.sourceContent?.trim() || '无源内容'
+const sourceContent = computed(
+  () => props.record.spec.sourceContent?.trim() || '无源内容'
 );
 
 const canPublish = computed(
@@ -164,10 +168,10 @@ function rejectRecord() {
     :width="760"
     @close="handleModalClosed"
   >
-    <div class=":uno: flex flex-col gap-5">
-      <div class=":uno: flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
+    <div data-comment-next-ui class=":uno: flex flex-col gap-5">
+      <div class=":uno: flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-foreground-muted">
         <VStatusDot
-          :state="statusStateMap[record.spec.status]"
+          :color="statusColorMap[record.spec.status]"
           :text="statusTextMap[record.spec.status]"
         />
         <span>{{ record.spec.assistantName || record.spec.assistantUserName || "评论助手" }}</span>
@@ -177,26 +181,26 @@ function rejectRecord() {
         <span v-if="record.spec.publishedAt">发布于 {{ publishedAtText }}</span>
       </div>
 
-      <div class=":uno: rounded border border-solid border-gray-200 bg-gray-50 px-3 py-2">
-        <div class=":uno: mb-1 text-xs font-medium text-gray-500">
+      <div class=":uno: rounded-base border border-solid border-border bg-surface-subtle px-3 py-2">
+        <div class=":uno: mb-1 text-xs font-medium text-foreground-muted">
           源内容
         </div>
-        <p class=":uno: m-0 max-h-28 overflow-auto whitespace-pre-wrap text-sm leading-6 text-gray-800">
+        <p class=":uno: m-0 max-h-28 overflow-auto whitespace-pre-wrap text-sm leading-6 text-foreground-secondary">
           {{ sourceContent }}
         </p>
       </div>
 
       <div class=":uno: flex flex-col gap-2">
         <div class=":uno: flex items-center justify-between gap-3">
-          <div class=":uno: text-sm font-medium text-gray-900">
+          <div class=":uno: text-sm font-medium text-foreground">
             AI 回复候选
           </div>
-          <div class=":uno: text-xs text-gray-500">
+          <div class=":uno: text-xs text-foreground-muted">
             {{ candidates.length }} 条
           </div>
         </div>
 
-        <div v-if="!candidates.length" class=":uno: rounded border border-solid border-gray-200 px-3 py-6 text-center text-sm text-gray-500">
+        <div v-if="!candidates.length" class=":uno: rounded-base border border-solid border-border px-3 py-6 text-center text-sm text-foreground-muted">
           暂无可用回复内容
         </div>
 
@@ -204,16 +208,16 @@ function rejectRecord() {
           v-for="candidate in candidates"
           :key="candidate.index"
           type="button"
-          class=":uno: w-full cursor-pointer rounded border border-solid bg-white p-3 text-left transition hover:border-gray-300"
+          class=":uno: w-full cursor-pointer rounded-base border border-solid bg-surface p-3 text-left transition hover:border-border-strong"
           :class="
             selectedCandidateIndex === candidate.index
               ? ':uno: border-primary ring-1 ring-primary'
-              : ':uno: border-gray-200'
+              : ':uno: border-border'
           "
           @click="selectedCandidateIndex = candidate.index"
         >
           <div class=":uno: mb-2 flex items-center justify-between gap-3">
-            <span class=":uno: text-xs font-medium text-gray-500">
+            <span class=":uno: text-xs font-medium text-foreground-muted">
               候选 {{ candidate.index }}
               <span v-if="candidate.style" class=":uno: font-normal">
                 · {{ candidate.style }}
@@ -221,37 +225,37 @@ function rejectRecord() {
             </span>
             <span
               v-if="selectedCandidateIndex === candidate.index"
-              class=":uno: text-xs font-medium text-primary"
+              class=":uno: text-xs font-medium text-primary-strong"
             >
               已选中
             </span>
           </div>
-          <p class=":uno: m-0 whitespace-pre-wrap text-sm leading-6 text-gray-900">
+          <p class=":uno: m-0 whitespace-pre-wrap text-sm leading-6 text-foreground">
             {{ candidate.content }}
           </p>
         </button>
       </div>
 
-      <div v-if="record.spec.error" class=":uno: text-xs leading-5 text-red-600">
+      <div v-if="record.spec.error" class=":uno: text-xs leading-5 text-danger-strong">
         {{ record.spec.error }}
       </div>
     </div>
 
     <template #footer>
       <VSpace>
-        <VButton type="secondary" @click="requestClose">
+        <VButton color="secondary" @click="requestClose">
           关闭
         </VButton>
         <VButton
           v-if="canReject"
-          type="danger"
+          color="danger"
           @click="rejectRecord"
         >
           驳回
         </VButton>
         <VButton
           v-if="canPublish"
-          type="primary"
+          color="primary"
           @click="publishSelected"
         >
           发布选中回复

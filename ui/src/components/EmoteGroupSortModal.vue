@@ -36,14 +36,16 @@ watch(
   () => [props.visible, props.groups] as const,
   ([visible]) => {
     if (visible) {
-      sortedGroups.value = sortEmoteGroupsByPriority(props.groups).map((group) => ({
-        ...group,
-        metadata: { ...group.metadata },
-        spec: {
-          ...group.spec,
-          items: [...group.spec.items],
-        },
-      }));
+      sortedGroups.value = sortEmoteGroupsByPriority(props.groups).map(
+        (group) => ({
+          ...group,
+          metadata: { ...group.metadata },
+          spec: {
+            ...group.spec,
+            items: [...group.spec.items],
+          },
+        })
+      );
     }
   },
   { immediate: true }
@@ -70,8 +72,8 @@ function typeText(type: string) {
 
 <template>
   <VModal v-model:visible="visibleProxy" title="手动排序" :width="760">
-    <div class=":uno: space-y-4">
-      <div class=":uno: rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+    <div data-comment-next-ui class=":uno: space-y-4">
+      <div class=":uno: rounded-lg bg-surface-subtle px-3 py-2 text-xs text-foreground-muted">
         拖动表情分类调整前台表情面板的展示顺序，保存后立即生效。
       </div>
 
@@ -83,10 +85,10 @@ function typeText(type: string) {
         <div
           v-for="group in sortedGroups"
           :key="group.metadata.name"
-          class=":uno: flex items-center gap-3 rounded-lg border border-solid border-gray-200 bg-white px-3 py-2 transition-colors hover:border-blue-200 hover:bg-blue-50/30"
+          class=":uno: flex items-center gap-3 rounded-lg border border-solid border-border bg-surface px-3 py-2 transition-colors hover:border-primary/40 hover:bg-primary-soft"
         >
           <button
-            class="comment-next-console-emote-sort-handle :uno: flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-md border border-solid border-gray-200 bg-gray-50 text-gray-400 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-500 active:cursor-grabbing"
+            class="comment-next-console-emote-sort-handle :uno: flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-md border border-solid border-border bg-surface-subtle text-foreground-subtle transition-colors hover:border-primary/40 hover:bg-primary-soft hover:text-primary-strong active:cursor-grabbing"
             type="button"
             aria-label="拖动排序"
           >
@@ -94,14 +96,14 @@ function typeText(type: string) {
           </button>
 
           <div class=":uno: min-w-0 flex-1">
-            <div class=":uno: truncate text-sm font-semibold text-gray-900">
+            <div class=":uno: truncate text-sm font-semibold text-foreground">
               {{ group.spec.displayName || "未命名表情" }}
             </div>
-            <div class=":uno: mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
+            <div class=":uno: mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-foreground-muted">
               <span>{{ sourceText(group.spec.sourceType) }}</span>
-              <span class=":uno: text-gray-300">·</span>
+              <span class=":uno: text-foreground-subtle">·</span>
               <span>{{ typeText(group.spec.type) }}</span>
-              <span class=":uno: text-gray-300">·</span>
+              <span class=":uno: text-foreground-subtle">·</span>
               <span class=":uno: tabular-nums">{{ group.spec.items.length }} 个</span>
             </div>
           </div>
@@ -110,7 +112,7 @@ function typeText(type: string) {
             <span
               v-for="(item, itemIndex) in group.spec.items.slice(0, 5)"
               :key="`${item.icon}-${itemIndex}`"
-              class=":uno: inline-flex h-7 min-w-7 items-center justify-center overflow-hidden rounded-md bg-gray-100 px-1 text-xs font-semibold text-gray-700"
+              class=":uno: inline-flex h-7 min-w-7 items-center justify-center overflow-hidden rounded-md bg-surface-muted px-1 text-xs font-semibold text-foreground-secondary"
             >
               <img
                 v-if="group.spec.type === 'image' && emoteItemPreviewUrl(item)"
@@ -130,8 +132,8 @@ function typeText(type: string) {
 
     <template #footer>
       <VSpace>
-        <VButton type="secondary" :disabled="saving" @click="close">取消</VButton>
-        <VButton type="primary" :loading="saving" @click="save">保存排序</VButton>
+        <VButton color="secondary" :disabled="saving" @click="close">取消</VButton>
+        <VButton color="primary" :loading="saving" @click="save">保存排序</VButton>
       </VSpace>
     </template>
   </VModal>

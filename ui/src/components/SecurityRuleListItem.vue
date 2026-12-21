@@ -33,14 +33,16 @@ const emit = defineEmits<{
 const isDeleting = computed(() => isDeletingResource(props.rule));
 const valueText = computed(() => props.rule.spec.value || '未填写匹配值');
 const priorityText = computed(() => String(props.rule.spec.priority ?? 0));
-const ruleReason = computed(() => props.rule.spec.reason || props.rule.metadata.name);
+const ruleReason = computed(
+  () => props.rule.spec.reason || props.rule.metadata.name
+);
 
 function listTypeText(type: SecurityRuleListType) {
   return type === 'BLACK' ? '黑名单' : '灰名单';
 }
 
-function listTypeState(type: SecurityRuleListType) {
-  return type === 'BLACK' ? 'error' : 'warning';
+function listTypeColor(type: SecurityRuleListType) {
+  return type === 'BLACK' ? 'danger' : 'warning';
 }
 
 function fieldText(field: SecurityRuleField) {
@@ -91,7 +93,7 @@ function handleRemove() {
     <template #start>
       <VEntityField :title="valueText" width="28rem">
         <template #description>
-          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-gray-500">
+          <div class=":uno: flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-foreground-muted">
             <span v-tooltip="ruleReason" class=":uno: max-w-96 truncate">
               {{ ruleReason }}
             </span>
@@ -104,7 +106,7 @@ function handleRemove() {
       <VEntityField title="名单" width="7rem">
         <template #description>
           <VStatusDot
-            :state="listTypeState(rule.spec.listType)"
+            :color="listTypeColor(rule.spec.listType)"
             :text="listTypeText(rule.spec.listType)"
           />
         </template>
@@ -116,7 +118,7 @@ function handleRemove() {
       />
       <VEntityField title="优先级" width="5rem">
         <template #description>
-          <span class=":uno: truncate text-xs tabular-nums text-gray-500">
+          <span class=":uno: truncate text-xs tabular-nums text-foreground-muted">
             {{ priorityText }}
           </span>
         </template>
@@ -125,7 +127,7 @@ function handleRemove() {
         <template #description>
           <VStatusDot
             :animate="isDeleting"
-            :state="isDeleting ? 'warning' : rule.spec.enabled ? 'success' : 'default'"
+            :color="isDeleting ? 'warning' : rule.spec.enabled ? 'success' : 'default'"
             :text="isDeleting ? '删除中' : rule.spec.enabled ? '已启用' : '已停用'"
           />
         </template>

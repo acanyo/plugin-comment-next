@@ -1,5 +1,10 @@
 <script lang="ts" setup>
-import { VButton, VEntity, VEntityField, VStatusDot } from '@halo-dev/components';
+import {
+  VButton,
+  VEntity,
+  VEntityField,
+  VStatusDot,
+} from '@halo-dev/components';
 import { utils } from '@halo-dev/ui-shared';
 import { computed } from 'vue';
 import type { ReportRecord } from '../api/report-records';
@@ -24,13 +29,17 @@ const emit = defineEmits<{
 const targetText = computed(() => getReportTargetText(props.record));
 const targetState = computed(() => getReportTargetState(props.record));
 const reasonText = computed(() => getReportReasonText(props.record.reason));
-const identityText = computed(() => getReportIdentityText(props.record.identityType));
+const identityText = computed(() =>
+  getReportIdentityText(props.record.identityType)
+);
 const contentPreview = computed(() => getReportContentPreview(props.record));
 const statusText = computed(() => getReportTargetStatusText(props.record));
 const statusState = computed(() => getReportTargetStatusState(props.record));
 const descriptionPreview = computed(() => props.record.description || '未填写');
 const reportedAtText = computed(() =>
-  props.record.creationTime ? utils.date.format(props.record.creationTime) : '--'
+  props.record.creationTime
+    ? utils.date.format(props.record.creationTime)
+    : '--'
 );
 const targetCreationTimeText = computed(() =>
   props.record.targetCreationTime
@@ -62,25 +71,25 @@ function openDetail() {
           <div class=":uno: flex min-w-0 flex-col gap-1.5 whitespace-normal">
             <p
               class=":uno: line-clamp-2 whitespace-normal break-words text-sm font-medium leading-5"
-              :class="record.targetExists ? 'text-gray-900' : 'text-gray-400'"
+              :class="record.targetExists ? ':uno: text-foreground' : ':uno: text-foreground-subtle'"
             >
               {{ contentPreview }}
             </p>
-            <p class=":uno: line-clamp-1 whitespace-normal break-words text-xs leading-5 text-gray-500">
-              <span class=":uno: font-medium text-gray-700">举报说明：</span>
+            <p class=":uno: line-clamp-1 whitespace-normal break-words text-xs leading-5 text-foreground-muted">
+              <span class=":uno: font-medium text-foreground-secondary">举报说明：</span>
               {{ descriptionPreview }}
             </p>
             <div
-              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500"
+              class=":uno: flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground-muted"
             >
-              <VStatusDot :state="targetState" :text="targetText" />
+              <VStatusDot :color="targetState" :text="targetText" />
               <span class=":uno: max-w-36 truncate">
                 评论者：{{ record.authorName || '匿名用户' }}
               </span>
               <span v-tooltip="record.subject || '未知来源'" class=":uno: max-w-52 truncate">
                 {{ record.subject || '未知来源' }}
               </span>
-              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-gray-400">
+              <span v-tooltip="targetTooltip" class=":uno: cursor-help text-foreground-subtle">
                 对象信息
               </span>
             </div>
@@ -94,7 +103,7 @@ function openDetail() {
         <template #description>
           <span
             v-tooltip="reasonText"
-            class=":uno: block truncate text-xs text-gray-500"
+            class=":uno: block truncate text-xs text-foreground-muted"
           >
             {{ reasonText }}
           </span>
@@ -102,21 +111,21 @@ function openDetail() {
       </VEntityField>
       <VEntityField title="累计" width="5rem">
         <template #description>
-          <span class=":uno: text-xs tabular-nums text-gray-500">
+          <span class=":uno: text-xs tabular-nums text-foreground-muted">
             {{ record.targetReportCount }} 次
           </span>
         </template>
       </VEntityField>
       <VEntityField title="状态" width="6rem">
         <template #description>
-          <VStatusDot :state="statusState" :text="statusText" />
+          <VStatusDot :color="statusState" :text="statusText" />
         </template>
       </VEntityField>
       <VEntityField title="举报时间" width="10rem">
         <template #description>
           <span
             v-tooltip="`目标创建：${targetCreationTimeText}`"
-            class=":uno: truncate text-xs tabular-nums text-gray-500"
+            class=":uno: truncate text-xs tabular-nums text-foreground-muted"
           >
             {{ reportedAtText }}
           </span>
@@ -124,7 +133,7 @@ function openDetail() {
       </VEntityField>
       <VEntityField title="操作" width="5rem">
         <template #description>
-          <VButton size="sm" type="secondary" @click="openDetail">
+          <VButton size="sm" color="secondary" @click="openDetail">
             详情
           </VButton>
         </template>
